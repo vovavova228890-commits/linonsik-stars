@@ -11,6 +11,8 @@ import {
   orderActionsKeyboard,
   adminMenuKeyboard,
   cancelKeyboard,
+  supportReplyKeyboard,
+  reviewsKeyboard,
 } from "./keyboards";
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 
@@ -198,6 +200,33 @@ bot.on("message", async (msg) => {
     return;
   }
 
+  // ── Support message from user ──────────────────────────────────────────────
+  if (state.step === "await_support_message") {
+    clearState(chatId);
+    const from = msg.from!;
+    const tag = from.username ? `@${from.username}` : from.first_name;
+    const adminText =
+      `💬 <b>Звернення до підтримки</b>\n\n` +
+      `👤 Від: ${tag} (ID: <code>${from.id}</code>)\n` +
+      `📝 Повідомлення:\n${text}`;
+    for (const adminId of ADMIN_IDS) {
+      try {
+        await bot.sendMessage(adminId, adminText, {
+          parse_mode: "HTML",
+          reply_markup: supportReplyKeyboard(chatId),
+        });
+      } catch (e) {
+        logger.warn({ e }, "Failed to forward support message to admin");
+      }
+    }
+    await bot.sendMessage(
+      chatId,
+      "✅ Ваше повідомлення надіслано адміністратору. Очікуйте відповіді.",
+      { reply_markup: mainMenuKeyboard() }
+    );
+    return;
+  }
+
   // ── Main menu buttons ──────────────────────────────────────────────────────
   if (text === "⭐ Купити Stars") {
     clearState(chatId);
@@ -233,17 +262,23 @@ bot.on("message", async (msg) => {
 
   if (text === "💬 Відгуки") {
     const link = await getSetting("reviewLink");
-    await bot.sendMessage(
-      chatId,
-      link ? `💬 Відгуки: ${link}` : "💬 Відгуки незабаром буде доступно.",
-      { reply_markup: mainMenuKeyboard() }
-    );
+    if (link) {
+      await bot.sendMessage(chatId, "💬 Натисніть кнопку нижче, щоб перейти до відгуків:", {
+        reply_markup: reviewsKeyboard(link),
+      });
+    } else {
+      await bot.sendMessage(chatId, "💬 Канал відгуків ще не налаштовано. Зверніться до адміністратора.", {
+        reply_markup: mainMenuKeyboard(),
+      });
+    }
     return;
   }
 
   if (text === "🛎 Служба підтримки") {
-    await bot.sendMessage(chatId, "🛎 Для зв'язку з підтримкою напишіть адміністратору.", {
-      reply_markup: mainMenuKeyboard(),
+    clearState(chatId);
+    setState(chatId, "await_support_message", {});
+    await bot.sendMessage(chatId, "🛎 Напишіть ваше питання або повідомлення, і адміністратор відповість вам:", {
+      reply_markup: cancelKeyboard(),
     });
     return;
   }
@@ -606,6 +641,17 @@ bot.on("callback_query", async (query) => {
         `📸 Після оплати надішліть <b>скріншот/фото чека</b> у цей чат.`,
       { parse_mode: "HTML", reply_markup: cancelKeyboard() }
     );
+    return;
+  }
+
+  // Support reply button
+  if (data.startsWith("support_reply:")) {
+    if (!isAdmin(chatId)) return;
+    const targetChatId = parseInt(data.split(":")[1], 10);
+    setState(chatId, "admin_reply_support", { targetChatId });
+    await bot.sendMessage(chatId, "✉️ Введіть відповідь користувачу (обов'язково):", {
+      reply_markup: cancelKeyboard(),
+    });
     return;
   }
 

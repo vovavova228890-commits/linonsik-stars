@@ -82,3 +82,15 @@ export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [[{ text: "❌ Скасувати" }]],
   resize_keyboard: true,
 });
+
+export const supportReplyKeyboard = (fromChatId: number): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [{ text: "✉️ Відповісти", callback_data: `support_reply:${fromChatId}` }],
+  ],
+});
+
+export const reviewsKeyboard = (link: string): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [{ text: "💬 Перейти до відгуків", url: link }],
+  ],
+});
