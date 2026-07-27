@@ -1,0 +1,23 @@
+import { pgTable, text, serial, timestamp, integer, numeric } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+import { botUsersTable } from "./botUsers";
+
+export const botOrdersTable = pgTable("bot_orders", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => botUsersTable.id),
+  type: text("type").notNull(), // 'stars' | 'premium' | 'sell_stars'
+  stars: integer("stars"),
+  amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text("payment_method").notNull(), // 'privat' | 'mono'
+  status: text("status").notNull().default("pending"), // 'pending' | 'confirmed' | 'rejected'
+  receiptFileId: text("receipt_file_id"),
+  adminNote: text("admin_note"),
+  forUsername: text("for_username"), // when buying for a friend
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const insertBotOrderSchema = createInsertSchema(botOrdersTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertBotOrder = z.infer<typeof insertBotOrderSchema>;
+export type BotOrder = typeof botOrdersTable.$inferSelect;

@@ -22,4 +22,9 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Start Telegram bot after server is up
+  import("./bot/index").catch((e) => {
+    logger.error({ e }, "Failed to start Telegram bot");
+  });
 });

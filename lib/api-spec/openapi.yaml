@@ -3,20 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for LinonsikStars Bot Admin Panel
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +25,196 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/orders:
+    get:
+      operationId: listOrders
+      tags: [admin]
+      summary: List all orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrdersResponse"
+
+  /admin/orders/{id}:
+    patch:
+      operationId: updateOrder
+      tags: [admin]
+      summary: Update order status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: List all users
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsersResponse"
+
+  /admin/users/{id}:
+    patch:
+      operationId: updateUser
+      tags: [admin]
+      summary: Update user (block/unblock, add balance)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotUser"
+        "404":
+          description: Not found
+
+  /admin/settings:
+    get:
+      operationId: getSettings
+      tags: [admin]
+      summary: Get bot settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+    patch:
+      operationId: updateSettings
+      tags: [admin]
+      summary: Update bot settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+
+  /admin/broadcast:
+    post:
+      operationId: sendBroadcast
+      tags: [admin]
+      summary: Send broadcast message to all users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BroadcastInput"
+      responses:
+        "200":
+          description: Broadcast result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BroadcastResult"
+
+  /admin/receipt/{orderId}:
+    get:
+      operationId: getReceiptUrl
+      tags: [admin]
+      summary: Get receipt Telegram file URL for an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Receipt URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptInfo"
+        "404":
+          description: Not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +225,179 @@ components:
       required:
         - status
 
+    AdminStats:
+      type: object
+      required: [totalUsers, totalOrders, pendingOrders, confirmedOrders, totalRevenue, todayOrders, todayRevenue, blockedUsers]
+      properties:
+        totalUsers:
+          type: integer
+        totalOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        confirmedOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        todayOrders:
+          type: integer
+        todayRevenue:
+          type: number
+        blockedUsers:
+          type: integer
+
+    Order:
+      type: object
+      required: [id, userId, type, stars, amount, paymentMethod, status, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        telegramId:
+          type: ["string", "null"]
+        username:
+          type: ["string", "null"]
+        firstName:
+          type: ["string", "null"]
+        type:
+          type: string
+        stars:
+          type: ["integer", "null"]
+        amount:
+          type: number
+        paymentMethod:
+          type: string
+        status:
+          type: string
+        receiptFileId:
+          type: ["string", "null"]
+        adminNote:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    OrderUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+        adminNote:
+          type: ["string", "null"]
+
+    OrdersResponse:
+      type: object
+      required: [orders, total, page, limit]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    BotUser:
+      type: object
+      required: [id, telegramId, firstName, balance, isBlocked, createdAt]
+      properties:
+        id:
+          type: integer
+        telegramId:
+          type: string
+        username:
+          type: ["string", "null"]
+        firstName:
+          type: string
+        lastName:
+          type: ["string", "null"]
+        balance:
+          type: number
+        isBlocked:
+          type: boolean
+        createdAt:
+          type: string
+
+    UserUpdate:
+      type: object
+      properties:
+        isBlocked:
+          type: ["boolean", "null"]
+        balanceDelta:
+          type: ["number", "null"]
+
+    UsersResponse:
+      type: object
+      required: [users, total, page, limit]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotUser"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    BotSettings:
+      type: object
+      required: [starsRate, sellRate, privatCard, monoCard, paymentRecipient, reviewLink]
+      properties:
+        starsRate:
+          type: number
+        sellRate:
+          type: number
+        privatCard:
+          type: string
+        monoCard:
+          type: string
+        paymentRecipient:
+          type: string
+        reviewLink:
+          type: string
+
+    SettingsUpdate:
+      type: object
+      properties:
+        starsRate:
+          type: ["number", "null"]
+        sellRate:
+          type: ["number", "null"]
+        privatCard:
+          type: ["string", "null"]
+        monoCard:
+          type: ["string", "null"]
+        paymentRecipient:
+          type: ["string", "null"]
+        reviewLink:
+          type: ["string", "null"]
+
+    BroadcastInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    BroadcastResult:
+      type: object
+      required: [sent, failed]
+      properties:
+        sent:
+          type: integer
+        failed:
+          type: integer
+
+    ReceiptInfo:
+      type: object
+      required: [fileId]
+      properties:
+        fileId:
+          type: string
+        fileUrl:
+          type: ["string", "null"]

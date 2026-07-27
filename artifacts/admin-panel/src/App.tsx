@@ -1,44 +1,39 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import NotFound from '@/pages/not-found';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
+import { Toaster } from 'sonner';
+
+import { Shell } from '@/components/layout/Shell';
+import Dashboard from '@/pages/Dashboard';
+import Orders from '@/pages/Orders';
+import Users from '@/pages/Users';
+import Settings from '@/pages/Settings';
+import Broadcast from '@/pages/Broadcast';
+import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
 
-function Home() {
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-gray-900">
-          Replit Agent is building...
-        </h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Your app will appear here once it's ready.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function Router() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route component={NotFound} />
-    </Switch>
+    <Shell>
+      <Switch>
+        <Route path="/" component={Dashboard} />
+        <Route path="/orders" component={Orders} />
+        <Route path="/users" component={Users} />
+        <Route path="/settings" component={Settings} />
+        <Route path="/broadcast" component={Broadcast} />
+        <Route component={NotFound} />
+      </Switch>
+    </Shell>
   );
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
+      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <Router />
+      </WouterRouter>
+      <Toaster theme="dark" richColors />
     </QueryClientProvider>
   );
 }
