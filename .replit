@@ -18,3 +18,13 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+ADMIN_IDS = "7726297280,8251972285"
+MONO_CARD = ""
+PAYMENT_RECIPIENT = ""
+PRIVAT_CARD = ""
+SELL_RATE = "0.45"
+STARS_RATE = "0.58"
