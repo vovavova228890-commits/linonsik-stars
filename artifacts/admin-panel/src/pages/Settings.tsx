@@ -19,6 +19,7 @@ export default function Settings() {
     privatCard: "",
     monoCard: "",
     paymentRecipient: "",
+    abankCard: "",
     reviewChannelId: "",
     premiumPrice1: "",
     premiumPrice3: "",
@@ -35,6 +36,7 @@ export default function Settings() {
         sellRate: (settings as any).sellRate?.toString() ?? "",
         privatCard: (settings as any).privatCard ?? "",
         monoCard: (settings as any).monoCard ?? "",
+        abankCard: (settings as any).abankCard ?? "",
         paymentRecipient: (settings as any).paymentRecipient ?? "",
         reviewChannelId: (settings as any).reviewChannelId ?? "",
         premiumPrice1: (settings as any).premiumPrice1 ?? "0",
@@ -61,6 +63,7 @@ export default function Settings() {
           sellRate: parseFloat(formData.sellRate),
           privatCard: formData.privatCard,
           monoCard: formData.monoCard,
+          abankCard: formData.abankCard,
           paymentRecipient: formData.paymentRecipient,
           reviewChannelId: formData.reviewChannelId,
           premiumPrice1: formData.premiumPrice1,
@@ -160,6 +163,17 @@ export default function Settings() {
                 onChange={handleChange}
                 className="font-mono"
                 placeholder="5375 4141 0000 0000"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="abankCard">🏦 АБанк (Номер картки)</Label>
+              <Input
+                id="abankCard"
+                name="abankCard"
+                value={formData.abankCard}
+                onChange={handleChange}
+                className="font-mono"
+                placeholder="Залиште порожнім, щоб приховати кнопку"
               />
             </div>
             <div className="space-y-2">

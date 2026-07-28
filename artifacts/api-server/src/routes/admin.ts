@@ -191,6 +191,7 @@ router.get("/settings", async (req, res): Promise<void> => {
     sellRate: parseFloat(s["sellRate"] ?? "0.45"),
     privatCard: s["privatCard"] ?? "",
     monoCard: s["monoCard"] ?? "",
+    abankCard: s["abankCard"] ?? "",
     paymentRecipient: s["paymentRecipient"] ?? "",
     reviewLink: s["reviewLink"] ?? "",
     reviewChannelId: s["reviewChannelId"] ?? "",
@@ -205,7 +206,7 @@ router.get("/settings", async (req, res): Promise<void> => {
 router.patch("/settings", async (req, res): Promise<void> => {
   const body = req.body as Record<string, string | number | null>;
   const allowed = [
-    "starsRate", "sellRate", "privatCard", "monoCard", "paymentRecipient",
+    "starsRate", "sellRate", "privatCard", "monoCard", "abankCard", "paymentRecipient",
     "reviewLink", "reviewChannelId",
     "premiumPrice1", "premiumPrice3", "premiumPrice6", "premiumPrice12",
   ];
@@ -225,6 +226,7 @@ router.patch("/settings", async (req, res): Promise<void> => {
     sellRate: parseFloat(s["sellRate"] ?? "0.45"),
     privatCard: s["privatCard"] ?? "",
     monoCard: s["monoCard"] ?? "",
+    abankCard: s["abankCard"] ?? "",
     paymentRecipient: s["paymentRecipient"] ?? "",
     reviewLink: s["reviewLink"] ?? "",
     reviewChannelId: s["reviewChannelId"] ?? "",

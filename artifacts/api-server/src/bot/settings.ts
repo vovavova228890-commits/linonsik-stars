@@ -7,6 +7,7 @@ const DEFAULTS: Record<string, string> = {
   sellRate: "0.45",
   privatCard: "",
   monoCard: "",
+  abankCard: "",
   paymentRecipient: "",
   reviewLink: "",
   reviewChannelId: "",   // @channelusername or -100xxxx — bot must be admin there

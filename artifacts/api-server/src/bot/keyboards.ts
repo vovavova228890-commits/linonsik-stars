@@ -39,21 +39,21 @@ export const starsAmountsKeyboard = (
   return { inline_keyboard: buttons };
 };
 
-export const paymentKeyboard = (stars: number, forWhom: string, username?: string): TelegramBot.InlineKeyboardMarkup => ({
-  inline_keyboard: [
-    [
-      {
-        text: "🍎 ПриватБанк",
-        callback_data: `pay:privat:${stars}:${forWhom}:${username ?? ""}`,
-      },
-    ],
-    [
-      {
-        text: "🐱 МоноБанк",
-        callback_data: `pay:mono:${stars}:${forWhom}:${username ?? ""}`,
-      },
-    ],
-  ],
+export const paymentKeyboard = (
+  stars: number,
+  forWhom: string,
+  username: string = "",
+  methods: Array<{ key: string; label: string }> = [
+    { key: "privat", label: "🍎 ПриватБанк" },
+    { key: "mono",   label: "🐱 МоноБанк"   },
+  ]
+): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: methods.map((m) => [
+    {
+      text: m.label,
+      callback_data: `pay:${m.key}:${stars}:${forWhom}:${username}`,
+    },
+  ]),
 });
 
 export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboardMarkup => ({
@@ -71,9 +71,10 @@ export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
     [{ text: "🚫 Заблокувати користувача" }, { text: "✅ Розблокувати користувача" }],
     [{ text: "💰 Додати баланс" }, { text: "📋 Експорт користувачів" }],
-    [{ text: "🐱 Змінити карту MonoBank" }, { text: "🍎 Змінити карту ПриватБанку" }],
-    [{ text: "📢 Канал відгуків" }, { text: "💎 Ціни Premium" }],
-    [{ text: "🔄 Перезапустити бота" }, { text: "🏠 Головне меню" }],
+    [{ text: "🍎 Змінити карту ПриватБанку" }, { text: "🐱 Змінити карту MonoBank" }],
+    [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
+    [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
+    [{ text: "🏠 Головне меню" }],
   ],
   resize_keyboard: true,
 });

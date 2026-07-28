@@ -101,6 +101,22 @@ function channelLink(channelId: string): string {
   return "";
 }
 
+// Returns only payment methods that have a card configured
+async function getPaymentMethods() {
+  const [privat, mono, abank] = await Promise.all([
+    getSetting("privatCard"),
+    getSetting("monoCard"),
+    getSetting("abankCard"),
+  ]);
+  const methods: { key: string; label: string }[] = [];
+  if (privat) methods.push({ key: "privat", label: "🍎 ПриватБанк" });
+  if (mono)   methods.push({ key: "mono",   label: "🐱 МоноБанк" });
+  if (abank)  methods.push({ key: "abank",  label: "🏦 АБанк" });
+  // fallback so keyboard is never empty
+  if (!methods.length) methods.push({ key: "privat", label: "🍎 ПриватБанк" });
+  return methods;
+}
+
 // ─── /start ───────────────────────────────────────────────────────────────────
 bot.onText(/\/start/, async (msg) => {
   const chatId = msg.chat.id;
@@ -215,7 +231,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(
       chatId,
       `⭐ <b>${parsed} зірок</b> — <b>${amount} грн</b>\n\nОберіть зручний спосіб оплати:`,
-      { parse_mode: "HTML", reply_markup: paymentKeyboard(parsed, forWhom, friendUsername) }
+      { parse_mode: "HTML", reply_markup: paymentKeyboard(parsed, forWhom, friendUsername ?? "", await getPaymentMethods()) }
     );
     return;
   }
@@ -515,6 +531,17 @@ async function handleMessage(msg: TelegramBot.Message) {
     return;
   }
 
+  if (text === "🏦 Змінити карту АБанку") {
+    setState(chatId, "admin_set_abank_card", {});
+    const current = await getSetting("abankCard");
+    await bot.sendMessage(
+      chatId,
+      `🏦 Поточна карта АБанк: ${current || "не налаштована"}\n\nВведіть новий номер картки (або надішліть <b>-</b> щоб прибрати кнопку):`,
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
+    );
+    return;
+  }
+
   if (text === "📢 Канал відгуків") {
     setState(chatId, "admin_set_review_channel", {});
     const currentId = await getSetting("reviewChannelId");
@@ -639,6 +666,17 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(chatId, `✅ Карта ПриватБанк збережена: ${text}`, {
         reply_markup: adminMenuKeyboard(),
       });
+      break;
+    }
+    case "admin_set_abank_card": {
+      const val = text === "-" ? "" : text;
+      await setSetting("abankCard", val);
+      clearState(chatId);
+      await bot.sendMessage(
+        chatId,
+        val ? `✅ Карта АБанк збережена: ${val}` : `✅ Кнопку АБанк прибрано.`,
+        { reply_markup: adminMenuKeyboard() }
+      );
       break;
     }
     case "admin_set_review_channel": {
@@ -908,7 +946,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     await bot.sendMessage(
       chatId,
       `⭐ <b>${stars} зірок</b> — <b>${price} грн</b>\n\nОберіть зручний спосіб оплати:`,
-      { parse_mode: "HTML", reply_markup: paymentKeyboard(stars, forWhom, username) }
+      { parse_mode: "HTML", reply_markup: paymentKeyboard(stars, forWhom, username, await getPaymentMethods()) }
     );
     return;
   }
@@ -924,10 +962,11 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     const rate = parseFloat(await getSetting("starsRate"));
     const amount = starsPrice(stars, rate);
 
-    const card =
-      method === "privat" ? await getSetting("privatCard") : await getSetting("monoCard");
-    const recipient = await getSetting("paymentRecipient");
-    const methodLabel = method === "privat" ? "🍎 ПриватБанк" : "🐱 МоноБанк";
+    const cardKey =
+      method === "privat" ? "privatCard" : method === "mono" ? "monoCard" : "abankCard";
+    const methodLabel =
+      method === "privat" ? "🍎 ПриватБанк" : method === "mono" ? "🐱 МоноБанк" : "🏦 АБанк";
+    const [card, recipient] = await Promise.all([getSetting(cardKey), getSetting("paymentRecipient")]);
 
     setState(chatId, "await_receipt", { stars, forWhom, friendUsername, paymentMethod: method, amount });
 
@@ -992,7 +1031,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     await bot.sendMessage(
       chatId,
       `💎 <b>Telegram Premium — ${label}</b>\n\n💰 Вартість: <b>${priceUah} грн</b> (~${starsNeeded} Stars)\n\nОберіть спосіб оплати:`,
-      { parse_mode: "HTML", reply_markup: paymentKeyboard(starsNeeded, "self", "") }
+      { parse_mode: "HTML", reply_markup: paymentKeyboard(starsNeeded, "self", "", await getPaymentMethods()) }
     );
     return;
   }
