@@ -9,6 +9,11 @@ const DEFAULTS: Record<string, string> = {
   monoCard: "",
   paymentRecipient: "",
   reviewLink: "",
+  reviewChannelId: "",   // @channelusername or -100xxxx — bot must be admin there
+  premiumPrice1: "0",    // UAH price for 1 month
+  premiumPrice3: "0",    // UAH price for 3 months
+  premiumPrice6: "0",    // UAH price for 6 months
+  premiumPrice12: "0",   // UAH price for 12 months
 };
 
 export async function getSetting(key: string): Promise<string> {

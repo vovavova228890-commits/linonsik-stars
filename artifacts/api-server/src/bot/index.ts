@@ -1,7 +1,7 @@
 import TelegramBot from "node-telegram-bot-api";
 import { db } from "@workspace/db";
 import { botUsersTable, botOrdersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
   mainMenuKeyboard,
@@ -13,6 +13,8 @@ import {
   cancelKeyboard,
   supportReplyKeyboard,
   reviewsKeyboard,
+  starsRatingKeyboard,
+  premiumKeyboard,
 } from "./keyboards";
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 
@@ -65,7 +67,16 @@ async function ensureUser(msg: TelegramBot.Message) {
       lastName: tg.last_name ?? null,
     });
   }
-  return existing[0] ?? (await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, String(tg.id))).limit(1))[0];
+  return (
+    existing[0] ??
+    (
+      await db
+        .select()
+        .from(botUsersTable)
+        .where(eq(botUsersTable.telegramId, String(tg.id)))
+        .limit(1)
+    )[0]
+  );
 }
 
 async function notifyAdmins(text: string, orderId?: number) {
@@ -74,7 +85,9 @@ async function notifyAdmins(text: string, orderId?: number) {
       await bot.sendMessage(
         adminId,
         text,
-        orderId != null ? { parse_mode: "HTML", reply_markup: orderActionsKeyboard(orderId) } : { parse_mode: "HTML" }
+        orderId != null
+          ? { parse_mode: "HTML", reply_markup: orderActionsKeyboard(orderId) }
+          : { parse_mode: "HTML" }
       );
     } catch (e) {
       logger.warn({ e, adminId }, "Failed to notify admin");
@@ -82,18 +95,27 @@ async function notifyAdmins(text: string, orderId?: number) {
   }
 }
 
+// Build the channel link from an ID like @channelusername
+function channelLink(channelId: string): string {
+  if (channelId.startsWith("@")) return `https://t.me/${channelId.slice(1)}`;
+  return "";
+}
+
 // ─── /start ───────────────────────────────────────────────────────────────────
 bot.onText(/\/start/, async (msg) => {
   const chatId = msg.chat.id;
   clearState(chatId);
-  await ensureUser(msg);
-
-  const name = msg.from?.first_name ?? "Друже";
-  await bot.sendMessage(
-    chatId,
-    `👋 Вітаю, ${name}!\n\n🚀 Тут ти можеш швидко та безпечно придбати:\n⭐ Telegram Stars для подарунків\n💎 Telegram Premium підписку\n\n🚀 Обери потрібну категорію нижче!`,
-    { reply_markup: mainMenuKeyboard() }
-  );
+  try {
+    await ensureUser(msg);
+    const name = msg.from?.first_name ?? "Друже";
+    await bot.sendMessage(
+      chatId,
+      `👋 Вітаю, ${name}!\n\n🚀 Тут ти можеш швидко та безпечно придбати:\n⭐ Telegram Stars для подарунків\n💎 Telegram Premium підписку\n\n🚀 Обери потрібну категорію нижче!`,
+      { reply_markup: mainMenuKeyboard() }
+    );
+  } catch (e) {
+    logger.warn({ e, chatId }, "/start error");
+  }
 });
 
 // ─── Admin command ────────────────────────────────────────────────────────────
@@ -109,14 +131,25 @@ bot.onText(/\/admin/, async (msg) => {
 
 // ─── Main message handler ─────────────────────────────────────────────────────
 bot.on("message", async (msg) => {
+  try {
+    await handleMessage(msg);
+  } catch (e) {
+    logger.error({ e, chatId: msg.chat.id }, "Unhandled error in message handler");
+  }
+});
+
+async function handleMessage(msg: TelegramBot.Message) {
   const chatId = msg.chat.id;
   const text = msg.text ?? "";
   const state = getState(chatId);
 
-  // Handle photo receipt
+  // ── Photo receipt ──────────────────────────────────────────────────────────
   if (msg.photo && state.step === "await_receipt") {
     const fileId = msg.photo[msg.photo.length - 1].file_id;
-    const { stars, forWhom, friendUsername, paymentMethod, amount } = state.data as Record<string, string | number>;
+    const { stars, forWhom, friendUsername, paymentMethod, amount } = state.data as Record<
+      string,
+      string | number
+    >;
 
     const user = await ensureUser(msg);
     const [order] = await db
@@ -138,12 +171,11 @@ bot.on("message", async (msg) => {
       reply_markup: mainMenuKeyboard(),
     });
 
-    // Forward to admins
     const payLabel = paymentMethod === "privat" ? "🍎 ПриватБанк" : "🐱 МоноБанк";
     const forLabel = forWhom === "friend" ? `другу @${friendUsername}` : "собі";
     const adminText =
       `📦 <b>Нове замовлення #${order.id}</b>\n` +
-      `👤 Від: @${msg.from?.username ?? msg.from?.first_name} (ID: ${msg.from?.id})\n` +
+      `👤 Від: @${msg.from?.username ?? msg.from?.first_name} (ID: <code>${msg.from?.id}</code>)\n` +
       `⭐ Зірок: ${stars}\n` +
       `💰 Сума: ${amount} грн\n` +
       `💳 Оплата: ${payLabel}\n` +
@@ -163,13 +195,13 @@ bot.on("message", async (msg) => {
     return;
   }
 
-  // Admin state: custom input
+  // ── Admin state input ──────────────────────────────────────────────────────
   if (isAdmin(chatId) && state.step.startsWith("admin_")) {
     await handleAdminStateInput(chatId, text, state);
     return;
   }
 
-  // State-based user input
+  // ── User state: custom stars amount ───────────────────────────────────────
   if (state.step === "custom_stars") {
     const parsed = parseInt(text, 10);
     if (isNaN(parsed) || parsed < 50) {
@@ -192,11 +224,9 @@ bot.on("message", async (msg) => {
     const username = text.replace("@", "");
     const rate = parseFloat(await getSetting("starsRate"));
     setState(chatId, "select_stars", { forWhom: "friend", friendUsername: username });
-    await bot.sendMessage(
-      chatId,
-      `⭐ Оберіть кількість зірок для @${username}:`,
-      { reply_markup: starsAmountsKeyboard(rate, "friend", username) }
-    );
+    await bot.sendMessage(chatId, `⭐ Оберіть кількість зірок для @${username}:`, {
+      reply_markup: starsAmountsKeyboard(rate, "friend", username),
+    });
     return;
   }
 
@@ -227,6 +257,64 @@ bot.on("message", async (msg) => {
     return;
   }
 
+  // ── Review text ────────────────────────────────────────────────────────────
+  if (state.step === "await_review_text") {
+    const { rating, ratingStars } = state.data as { rating: number; ratingStars: string };
+    clearState(chatId);
+
+    const from = msg.from!;
+    const authorTag = from.username ? `@${from.username}` : from.first_name;
+
+    const channelId = await getSetting("reviewChannelId");
+    const postText =
+      `${ratingStars} <b>${rating}/5</b>\n\n` +
+      `💬 ${text}\n\n` +
+      `— ${authorTag}`;
+
+    let posted = false;
+    if (channelId) {
+      try {
+        await bot.sendMessage(channelId, postText, { parse_mode: "HTML" });
+        posted = true;
+      } catch (e) {
+        logger.warn({ e }, "Failed to post review to channel");
+      }
+    }
+
+    const link = await getSetting("reviewLink");
+    const reviewLinkDerived = link || channelLink(channelId);
+
+    if (posted && reviewLinkDerived) {
+      await bot.sendMessage(
+        chatId,
+        "✅ Дякуємо за ваш відгук! Він опублікований у каналі.",
+        {
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: "💬 Переглянути відгуки", url: reviewLinkDerived }],
+            ],
+          },
+        }
+      );
+    } else {
+      await bot.sendMessage(
+        chatId,
+        posted
+          ? "✅ Дякуємо за ваш відгук! Він опублікований у каналі."
+          : "✅ Дякуємо за ваш відгук!",
+        { reply_markup: mainMenuKeyboard() }
+      );
+    }
+    return;
+  }
+
+  // ── Cancel ─────────────────────────────────────────────────────────────────
+  if (text === "❌ Скасувати") {
+    clearState(chatId);
+    await bot.sendMessage(chatId, "❌ Скасовано.", { reply_markup: mainMenuKeyboard() });
+    return;
+  }
+
   // ── Main menu buttons ──────────────────────────────────────────────────────
   if (text === "⭐ Купити Stars") {
     clearState(chatId);
@@ -238,57 +326,91 @@ bot.on("message", async (msg) => {
 
   if (text === "💎 Telegram Premium") {
     clearState(chatId);
-    const rate = parseFloat(await getSetting("starsRate"));
-    const premiumPrice = Math.ceil(1000 * rate);
+    const [p1, p3, p6, p12] = await Promise.all([
+      getSetting("premiumPrice1"),
+      getSetting("premiumPrice3"),
+      getSetting("premiumPrice6"),
+      getSetting("premiumPrice12"),
+    ]);
+    const hasAny =
+      parseFloat(p1) > 0 || parseFloat(p3) > 0 || parseFloat(p6) > 0 || parseFloat(p12) > 0;
+    if (!hasAny) {
+      await bot.sendMessage(
+        chatId,
+        "💎 <b>Telegram Premium</b>\n\nЦіни ще не налаштовані. Зверніться до адміністратора.",
+        { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+      );
+      return;
+    }
     await bot.sendMessage(
       chatId,
-      `💎 <b>Telegram Premium</b>\n\n📋 Ціна: ~${premiumPrice} грн (1000 зірок)\n\nПочніть покупку через ⭐ Купити Stars та вкажіть 1000 зірок.`,
-      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+      "💎 <b>Telegram Premium</b>\n\nОберіть термін підписки:",
+      { parse_mode: "HTML", reply_markup: premiumKeyboard(p1, p3, p6, p12) }
     );
     return;
   }
 
   if (text === "📊 Калькулятор") {
     const rate = parseFloat(await getSetting("starsRate"));
-    const lines = [50, 100, 200, 500, 1000]
-      .map((s) => `⭐ ${s} зірок = ${starsPrice(s, rate)} грн`)
+    const starsLines = [50, 100, 200, 500, 1000]
+      .map((s) => `⭐ ${s} Stars = <b>${starsPrice(s, rate)} грн</b>`)
       .join("\n");
-    await bot.sendMessage(chatId, `📊 <b>Калькулятор Stars</b>\n\nКурс: ${rate} грн/зірка\n\n${lines}`, {
-      parse_mode: "HTML",
-      reply_markup: mainMenuKeyboard(),
-    });
+
+    const [p1, p3, p6, p12] = await Promise.all([
+      getSetting("premiumPrice1"),
+      getSetting("premiumPrice3"),
+      getSetting("premiumPrice6"),
+      getSetting("premiumPrice12"),
+    ]);
+    const hasPremium =
+      parseFloat(p1) > 0 || parseFloat(p3) > 0 || parseFloat(p6) > 0 || parseFloat(p12) > 0;
+
+    let premiumSection = "";
+    if (hasPremium) {
+      const pl = [
+        parseFloat(p1) > 0 ? `💎 1 місяць = <b>${p1} грн</b>` : null,
+        parseFloat(p3) > 0 ? `💎 3 місяці = <b>${p3} грн</b>` : null,
+        parseFloat(p6) > 0 ? `💎 6 місяців = <b>${p6} грн</b>` : null,
+        parseFloat(p12) > 0 ? `💎 12 місяців = <b>${p12} грн</b>` : null,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      premiumSection = `\n\n<b>Telegram Premium</b>\n${pl}`;
+    }
+
+    await bot.sendMessage(
+      chatId,
+      `📊 <b>Калькулятор</b>\n\nКурс: ${rate} грн/зірка\n\n<b>Telegram Stars</b>\n${starsLines}${premiumSection}`,
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+    );
     return;
   }
 
   if (text === "💬 Відгуки") {
-    const link = await getSetting("reviewLink");
-    if (link) {
-      await bot.sendMessage(chatId, "💬 Натисніть кнопку нижче, щоб перейти до відгуків:", {
-        reply_markup: reviewsKeyboard(link),
-      });
-    } else {
-      await bot.sendMessage(chatId, "💬 Канал відгуків ще не налаштовано. Зверніться до адміністратора.", {
-        reply_markup: mainMenuKeyboard(),
-      });
-    }
+    clearState(chatId);
+    setState(chatId, "await_review_rating", {});
+    await bot.sendMessage(
+      chatId,
+      "⭐ Оцініть нас від 1 до 5:",
+      { reply_markup: starsRatingKeyboard() }
+    );
     return;
   }
 
   if (text === "🛎 Служба підтримки") {
     clearState(chatId);
     setState(chatId, "await_support_message", {});
-    await bot.sendMessage(chatId, "🛎 Напишіть ваше питання або повідомлення, і адміністратор відповість вам:", {
-      reply_markup: cancelKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      "🛎 Напишіть ваше питання або повідомлення, і адміністратор відповість вам:",
+      { reply_markup: cancelKeyboard() }
+    );
     return;
   }
 
   if (text === "👤 Мій профіль") {
     const user = await ensureUser(msg);
-    const orders = await db
-      .select()
-      .from(botOrdersTable)
-      .where(eq(botOrdersTable.userId, user.id));
+    const orders = await db.select().from(botOrdersTable).where(eq(botOrdersTable.userId, user.id));
     const confirmed = orders.filter((o) => o.status === "confirmed").length;
     await bot.sendMessage(
       chatId,
@@ -308,13 +430,7 @@ bot.on("message", async (msg) => {
     return;
   }
 
-  if (text === "❌ Скасувати") {
-    clearState(chatId);
-    await bot.sendMessage(chatId, "❌ Скасовано.", { reply_markup: mainMenuKeyboard() });
-    return;
-  }
-
-  // ── Admin menu buttons ────────────────────────────────────────────────────
+  // ── Admin menu buttons ─────────────────────────────────────────────────────
   if (!isAdmin(chatId)) return;
 
   if (text === "🏠 Головне меню") {
@@ -342,9 +458,11 @@ bot.on("message", async (msg) => {
   if (text === "⭐ Змінити курс зірок") {
     setState(chatId, "admin_set_stars_rate", {});
     const current = await getSetting("starsRate");
-    await bot.sendMessage(chatId, `⭐ Поточний курс: ${current} грн/зірка\n\nВведіть новий курс (наприклад: 0.58):`, {
-      reply_markup: cancelKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      `⭐ Поточний курс: ${current} грн/зірка\n\nВведіть новий курс (наприклад: 0.58):`,
+      { reply_markup: cancelKeyboard() }
+    );
     return;
   }
 
@@ -360,27 +478,50 @@ bot.on("message", async (msg) => {
   if (text === "🐱 Змінити карту MonoBank") {
     setState(chatId, "admin_set_mono_card", {});
     const current = await getSetting("monoCard");
-    await bot.sendMessage(chatId, `🐱 Поточна карта MonoBank: ${current || "не налаштована"}\n\nВведіть новий номер картки:`, {
-      reply_markup: cancelKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      `🐱 Поточна карта MonoBank: ${current || "не налаштована"}\n\nВведіть новий номер картки:`,
+      { reply_markup: cancelKeyboard() }
+    );
     return;
   }
 
   if (text === "🍎 Змінити карту ПриватБанку") {
     setState(chatId, "admin_set_privat_card", {});
     const current = await getSetting("privatCard");
-    await bot.sendMessage(chatId, `🍎 Поточна карта ПриватБанк: ${current || "не налаштована"}\n\nВведіть новий номер картки:`, {
-      reply_markup: cancelKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      `🍎 Поточна карта ПриватБанк: ${current || "не налаштована"}\n\nВведіть новий номер картки:`,
+      { reply_markup: cancelKeyboard() }
+    );
     return;
   }
 
-  if (text === "🔢 Змінити номер відгуку") {
-    setState(chatId, "admin_set_review_link", {});
-    const current = await getSetting("reviewLink");
-    await bot.sendMessage(chatId, `🔢 Поточне посилання на відгуки: ${current || "не налаштовано"}\n\nВведіть нове посилання:`, {
-      reply_markup: cancelKeyboard(),
-    });
+  if (text === "📢 Канал відгуків") {
+    setState(chatId, "admin_set_review_channel", {});
+    const currentId = await getSetting("reviewChannelId");
+    const currentLink = await getSetting("reviewLink");
+    await bot.sendMessage(
+      chatId,
+      `📢 <b>Канал відгуків</b>\n\nПоточний канал для публікації: <code>${currentId || "не налаштовано"}</code>\nПоточне посилання для кнопки: ${currentLink || "не налаштовано"}\n\nВведіть username каналу (наприклад: @myreviews) або числовий ID каналу.\n\n<i>Бот повинен бути адміністратором каналу!</i>`,
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
+    );
+    return;
+  }
+
+  if (text === "💎 Ціни Premium") {
+    setState(chatId, "admin_premium_price_1", {});
+    const [p1, p3, p6, p12] = await Promise.all([
+      getSetting("premiumPrice1"),
+      getSetting("premiumPrice3"),
+      getSetting("premiumPrice6"),
+      getSetting("premiumPrice12"),
+    ]);
+    await bot.sendMessage(
+      chatId,
+      `💎 <b>Ціни Telegram Premium</b>\n\nПоточні ціни:\n1 місяць: ${p1} грн\n3 місяці: ${p3} грн\n6 місяців: ${p6} грн\n12 місяців: ${p12} грн\n\nВведіть нову ціну за <b>1 місяць</b> (грн):`,
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
+    );
     return;
   }
 
@@ -408,7 +549,9 @@ bot.on("message", async (msg) => {
 
   if (text === "💰 Додати баланс") {
     setState(chatId, "admin_add_balance_id", {});
-    await bot.sendMessage(chatId, "💰 Введіть Telegram ID користувача:", { reply_markup: cancelKeyboard() });
+    await bot.sendMessage(chatId, "💰 Введіть Telegram ID користувача:", {
+      reply_markup: cancelKeyboard(),
+    });
     return;
   }
 
@@ -427,7 +570,7 @@ bot.on("message", async (msg) => {
     setTimeout(() => process.exit(0), 1000);
     return;
   }
-});
+}
 
 // ─── Admin state input handler ────────────────────────────────────────────────
 async function handleAdminStateInput(chatId: number, text: string, state: UserState) {
@@ -446,7 +589,9 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       }
       await setSetting("starsRate", String(val));
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Курс зірок встановлено: ${val} грн/зірка`, { reply_markup: adminMenuKeyboard() });
+      await bot.sendMessage(chatId, `✅ Курс зірок встановлено: ${val} грн/зірка`, {
+        reply_markup: adminMenuKeyboard(),
+      });
       break;
     }
     case "admin_set_sell_rate": {
@@ -457,29 +602,134 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       }
       await setSetting("sellRate", String(val));
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Курс скупки встановлено: ${val} грн/зірка`, { reply_markup: adminMenuKeyboard() });
+      await bot.sendMessage(chatId, `✅ Курс скупки встановлено: ${val} грн/зірка`, {
+        reply_markup: adminMenuKeyboard(),
+      });
       break;
     }
     case "admin_set_mono_card": {
       await setSetting("monoCard", text);
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Карта MonoBank збережена: ${text}`, { reply_markup: adminMenuKeyboard() });
+      await bot.sendMessage(chatId, `✅ Карта MonoBank збережена: ${text}`, {
+        reply_markup: adminMenuKeyboard(),
+      });
       break;
     }
     case "admin_set_privat_card": {
       await setSetting("privatCard", text);
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Карта ПриватБанк збережена: ${text}`, { reply_markup: adminMenuKeyboard() });
+      await bot.sendMessage(chatId, `✅ Карта ПриватБанк збережена: ${text}`, {
+        reply_markup: adminMenuKeyboard(),
+      });
       break;
     }
-    case "admin_set_review_link": {
-      await setSetting("reviewLink", text);
+    case "admin_set_review_channel": {
+      await setSetting("reviewChannelId", text);
+      // Also auto-set reviewLink if channel is @username
+      if (text.startsWith("@")) {
+        await setSetting("reviewLink", `https://t.me/${text.slice(1)}`);
+      }
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Посилання на відгуки збережено.`, { reply_markup: adminMenuKeyboard() });
+      await bot.sendMessage(
+        chatId,
+        `✅ Канал відгуків збережено: <code>${text}</code>`,
+        { parse_mode: "HTML", reply_markup: adminMenuKeyboard() }
+      );
+      break;
+    }
+    // Premium prices — ask one by one
+    case "admin_premium_price_1": {
+      const val = parseFloat(text);
+      if (isNaN(val) || val < 0) {
+        await bot.sendMessage(chatId, "❌ Невірна сума. Введіть ціну за 1 місяць:");
+        return;
+      }
+      await setSetting("premiumPrice1", String(val));
+      setState(chatId, "admin_premium_price_3", {});
+      await bot.sendMessage(chatId, `✅ Збережено. Введіть ціну за <b>3 місяці</b> (грн):`, {
+        parse_mode: "HTML",
+        reply_markup: cancelKeyboard(),
+      });
+      break;
+    }
+    case "admin_premium_price_3": {
+      const val = parseFloat(text);
+      if (isNaN(val) || val < 0) {
+        await bot.sendMessage(chatId, "❌ Невірна сума. Введіть ціну за 3 місяці:");
+        return;
+      }
+      await setSetting("premiumPrice3", String(val));
+      setState(chatId, "admin_premium_price_6", {});
+      await bot.sendMessage(chatId, `✅ Збережено. Введіть ціну за <b>6 місяців</b> (грн):`, {
+        parse_mode: "HTML",
+        reply_markup: cancelKeyboard(),
+      });
+      break;
+    }
+    case "admin_premium_price_6": {
+      const val = parseFloat(text);
+      if (isNaN(val) || val < 0) {
+        await bot.sendMessage(chatId, "❌ Невірна сума. Введіть ціну за 6 місяців:");
+        return;
+      }
+      await setSetting("premiumPrice6", String(val));
+      setState(chatId, "admin_premium_price_12", {});
+      await bot.sendMessage(chatId, `✅ Збережено. Введіть ціну за <b>12 місяців</b> (грн):`, {
+        parse_mode: "HTML",
+        reply_markup: cancelKeyboard(),
+      });
+      break;
+    }
+    case "admin_premium_price_12": {
+      const val = parseFloat(text);
+      if (isNaN(val) || val < 0) {
+        await bot.sendMessage(chatId, "❌ Невірна сума. Введіть ціну за 12 місяців:");
+        return;
+      }
+      await setSetting("premiumPrice12", String(val));
+      clearState(chatId);
+      const [p1, p3, p6, p12] = await Promise.all([
+        getSetting("premiumPrice1"),
+        getSetting("premiumPrice3"),
+        getSetting("premiumPrice6"),
+        getSetting("premiumPrice12"),
+      ]);
+      await bot.sendMessage(
+        chatId,
+        `✅ <b>Ціни Premium збережено:</b>\n1 місяць: ${p1} грн\n3 місяці: ${p3} грн\n6 місяців: ${p6} грн\n12 місяців: ${p12} грн`,
+        { parse_mode: "HTML", reply_markup: adminMenuKeyboard() }
+      );
+      break;
+    }
+    case "admin_reply_support": {
+      const { targetChatId } = state.data as { targetChatId: number };
+      if (!text.trim()) {
+        await bot.sendMessage(chatId, "❌ Відповідь не може бути порожньою. Введіть текст:");
+        return;
+      }
+      try {
+        await bot.sendMessage(
+          targetChatId,
+          `💬 <b>Відповідь від адміністратора:</b>\n\n${text}`,
+          { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+        );
+        clearState(chatId);
+        await bot.sendMessage(chatId, "✅ Відповідь надіслано користувачу.", {
+          reply_markup: adminMenuKeyboard(),
+        });
+      } catch (e) {
+        clearState(chatId);
+        await bot.sendMessage(chatId, "❌ Не вдалося надіслати відповідь (можливо, користувач заблокував бота).", {
+          reply_markup: adminMenuKeyboard(),
+        });
+      }
       break;
     }
     case "admin_broadcast": {
-      const users = await db.select().from(botUsersTable).where(eq(botUsersTable.isBlocked, false));
+      const users = await db
+        .select()
+        .from(botUsersTable)
+        .where(eq(botUsersTable.isBlocked, false));
       let sent = 0;
       let failed = 0;
       for (const user of users) {
@@ -491,9 +741,11 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
         }
       }
       clearState(chatId);
-      await bot.sendMessage(chatId, `📨 Розсилка завершена!\n✅ Надіслано: ${sent}\n❌ Помилок: ${failed}`, {
-        reply_markup: adminMenuKeyboard(),
-      });
+      await bot.sendMessage(
+        chatId,
+        `📨 Розсилка завершена!\n✅ Надіслано: ${sent}\n❌ Помилок: ${failed}`,
+        { reply_markup: adminMenuKeyboard() }
+      );
       break;
     }
     case "admin_block_user": {
@@ -531,7 +783,10 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
         await bot.sendMessage(chatId, "❌ Користувача не знайдено.");
         return;
       }
-      await db.update(botUsersTable).set({ isBlocked: false }).where(eq(botUsersTable.id, users[0].id));
+      await db
+        .update(botUsersTable)
+        .set({ isBlocked: false })
+        .where(eq(botUsersTable.id, users[0].id));
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Користувача ${users[0].firstName} розблоковано.`, {
         reply_markup: adminMenuKeyboard(),
@@ -539,13 +794,22 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       break;
     }
     case "admin_add_balance_id": {
-      const users = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, text));
+      const users = await db
+        .select()
+        .from(botUsersTable)
+        .where(eq(botUsersTable.telegramId, text));
       if (users.length === 0) {
         await bot.sendMessage(chatId, "❌ Користувача не знайдено.");
         return;
       }
-      setState(chatId, "admin_add_balance_amount", { userId: users[0].id, firstName: users[0].firstName });
-      await bot.sendMessage(chatId, `💰 Знайдено: ${users[0].firstName}\n\nВведіть суму для поповнення (грн):`);
+      setState(chatId, "admin_add_balance_amount", {
+        userId: users[0].id,
+        firstName: users[0].firstName,
+      });
+      await bot.sendMessage(
+        chatId,
+        `💰 Знайдено: ${users[0].firstName}\n\nВведіть суму для поповнення (грн):`
+      );
       break;
     }
     case "admin_add_balance_amount": {
@@ -557,11 +821,16 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       const { userId, firstName } = state.data as { userId: number; firstName: string };
       const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.id, userId));
       const newBalance = parseFloat(String(user.balance)) + amount;
-      await db.update(botUsersTable).set({ balance: String(newBalance) }).where(eq(botUsersTable.id, userId));
+      await db
+        .update(botUsersTable)
+        .set({ balance: String(newBalance) })
+        .where(eq(botUsersTable.id, userId));
       clearState(chatId);
-      await bot.sendMessage(chatId, `✅ Поповнено баланс ${firstName} на ${amount} грн.\nНовий баланс: ${newBalance} грн`, {
-        reply_markup: adminMenuKeyboard(),
-      });
+      await bot.sendMessage(
+        chatId,
+        `✅ Поповнено баланс ${firstName} на ${amount} грн.\nНовий баланс: ${newBalance} грн`,
+        { reply_markup: adminMenuKeyboard() }
+      );
       break;
     }
   }
@@ -569,13 +838,21 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
 
 // ─── Inline callback handler ──────────────────────────────────────────────────
 bot.on("callback_query", async (query) => {
+  try {
+    await handleCallbackQuery(query);
+  } catch (e) {
+    logger.error({ e, chatId: query.message?.chat.id }, "Unhandled error in callback handler");
+  }
+});
+
+async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
   const chatId = query.message?.chat.id;
   if (!chatId) return;
   const data = query.data ?? "";
 
   await bot.answerCallbackQuery(query.id);
 
-  // buy_for:self or buy_for:friend
+  // ── buy_for:self | buy_for:friend ──────────────────────────────────────────
   if (data.startsWith("buy_for:")) {
     const forWhom = data.split(":")[1];
     if (forWhom === "friend") {
@@ -584,12 +861,14 @@ bot.on("callback_query", async (query) => {
     } else {
       const rate = parseFloat(await getSetting("starsRate"));
       setState(chatId, "select_stars", { forWhom: "self" });
-      await bot.sendMessage(chatId, "⭐ Оберіть кількість зірок:", { reply_markup: starsAmountsKeyboard(rate, "self") });
+      await bot.sendMessage(chatId, "⭐ Оберіть кількість зірок:", {
+        reply_markup: starsAmountsKeyboard(rate, "self"),
+      });
     }
     return;
   }
 
-  // stars:50:self: or stars:custom:friend:username
+  // ── stars:50:self: ─────────────────────────────────────────────────────────
   if (data.startsWith("stars:")) {
     const parts = data.split(":");
     const amount = parts[1];
@@ -598,7 +877,9 @@ bot.on("callback_query", async (query) => {
 
     if (amount === "custom") {
       setState(chatId, "custom_stars", { forWhom, friendUsername: username });
-      await bot.sendMessage(chatId, "✨ Введіть кількість зірок (мінімум 50):", { reply_markup: cancelKeyboard() });
+      await bot.sendMessage(chatId, "✨ Введіть кількість зірок (мінімум 50):", {
+        reply_markup: cancelKeyboard(),
+      });
       return;
     }
 
@@ -606,17 +887,18 @@ bot.on("callback_query", async (query) => {
     const rate = parseFloat(await getSetting("starsRate"));
     const price = starsPrice(stars, rate);
     setState(chatId, "select_payment", { stars, forWhom, friendUsername: username, amount: price });
-    await bot.sendMessage(chatId, `⭐ <b>${stars} зірок</b> — <b>${price} грн</b>\n\nОберіть зручний спосіб оплати:`, {
-      parse_mode: "HTML",
-      reply_markup: paymentKeyboard(stars, forWhom, username),
-    });
+    await bot.sendMessage(
+      chatId,
+      `⭐ <b>${stars} зірок</b> — <b>${price} грн</b>\n\nОберіть зручний спосіб оплати:`,
+      { parse_mode: "HTML", reply_markup: paymentKeyboard(stars, forWhom, username) }
+    );
     return;
   }
 
-  // pay:privat:50:self: or pay:mono:...
+  // ── pay:privat|mono:... ────────────────────────────────────────────────────
   if (data.startsWith("pay:")) {
     const parts = data.split(":");
-    const method = parts[1]; // privat | mono
+    const method = parts[1];
     const stars = parseInt(parts[2], 10);
     const forWhom = parts[3];
     const friendUsername = parts[4] ?? "";
@@ -624,7 +906,8 @@ bot.on("callback_query", async (query) => {
     const rate = parseFloat(await getSetting("starsRate"));
     const amount = starsPrice(stars, rate);
 
-    const card = method === "privat" ? await getSetting("privatCard") : await getSetting("monoCard");
+    const card =
+      method === "privat" ? await getSetting("privatCard") : await getSetting("monoCard");
     const recipient = await getSetting("paymentRecipient");
     const methodLabel = method === "privat" ? "🍎 ПриватБанк" : "🐱 МоноБанк";
 
@@ -644,7 +927,59 @@ bot.on("callback_query", async (query) => {
     return;
   }
 
-  // Support reply button
+  // ── Review rating selected ─────────────────────────────────────────────────
+  if (data.startsWith("review_rate:")) {
+    const rating = parseInt(data.split(":")[1], 10);
+    const ratingStars = "⭐".repeat(rating);
+    setState(chatId, "await_review_text", { rating, ratingStars });
+    await bot.sendMessage(
+      chatId,
+      `${ratingStars} Ви поставили ${rating}/5\n\nТепер напишіть ваш відгук:`,
+      { reply_markup: cancelKeyboard() }
+    );
+    return;
+  }
+
+  // ── Premium plan selected ──────────────────────────────────────────────────
+  if (data.startsWith("premium:")) {
+    const months = data.split(":")[1]; // "1" | "3" | "6" | "12"
+    const priceKey = `premiumPrice${months}` as
+      | "premiumPrice1"
+      | "premiumPrice3"
+      | "premiumPrice6"
+      | "premiumPrice12";
+    const priceUah = parseFloat(await getSetting(priceKey));
+    const rate = parseFloat(await getSetting("starsRate"));
+    const starsNeeded = rate > 0 ? Math.ceil(priceUah / rate) : 0;
+
+    const labels: Record<string, string> = {
+      "1": "1 місяць",
+      "3": "3 місяці",
+      "6": "6 місяців",
+      "12": "12 місяців",
+    };
+    const label = labels[months] ?? `${months} міс.`;
+
+    if (priceUah <= 0) {
+      await bot.sendMessage(chatId, "❌ Ця опція ще не налаштована. Зверніться до адміністратора.");
+      return;
+    }
+
+    setState(chatId, "select_payment", {
+      stars: starsNeeded,
+      forWhom: "self",
+      friendUsername: "",
+      amount: priceUah,
+    });
+    await bot.sendMessage(
+      chatId,
+      `💎 <b>Telegram Premium — ${label}</b>\n\n💰 Вартість: <b>${priceUah} грн</b> (~${starsNeeded} Stars)\n\nОберіть спосіб оплати:`,
+      { parse_mode: "HTML", reply_markup: paymentKeyboard(starsNeeded, "self", "") }
+    );
+    return;
+  }
+
+  // ── Support reply (admin) ──────────────────────────────────────────────────
   if (data.startsWith("support_reply:")) {
     if (!isAdmin(chatId)) return;
     const targetChatId = parseInt(data.split(":")[1], 10);
@@ -655,7 +990,7 @@ bot.on("callback_query", async (query) => {
     return;
   }
 
-  // Admin confirm/reject
+  // ── Admin confirm / reject order ───────────────────────────────────────────
   if (data.startsWith("admin_confirm:") || data.startsWith("admin_reject:")) {
     if (!isAdmin(chatId)) {
       await bot.sendMessage(chatId, "⛔ Немає доступу.");
@@ -676,16 +1011,19 @@ bot.on("callback_query", async (query) => {
       return;
     }
 
-    // Update admin message
     try {
       await bot.editMessageCaption(
-        isConfirm ? `✅ Замовлення #${orderId} підтверджено` : `❌ Замовлення #${orderId} відхилено`,
+        isConfirm
+          ? `✅ Замовлення #${orderId} підтверджено`
+          : `❌ Замовлення #${orderId} відхилено`,
         { chat_id: chatId, message_id: query.message?.message_id }
       );
     } catch {}
 
-    // Notify user
-    const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.id, order.userId));
+    const [user] = await db
+      .select()
+      .from(botUsersTable)
+      .where(eq(botUsersTable.id, order.userId));
     if (user) {
       const userMsg = isConfirm
         ? `✅ Ваше замовлення #${orderId} підтверджено!\n⭐ ${order.stars} зірок буде нараховано найближчим часом.`
@@ -697,13 +1035,16 @@ bot.on("callback_query", async (query) => {
 
     await bot.sendMessage(
       chatId,
-      isConfirm ? `✅ Замовлення #${orderId} підтверджено` : `❌ Замовлення #${orderId} відхилено`,
+      isConfirm
+        ? `✅ Замовлення #${orderId} підтверджено`
+        : `❌ Замовлення #${orderId} відхилено`,
       { reply_markup: adminMenuKeyboard() }
     );
     return;
   }
-});
+}
 
+// ─── Polling error handler ────────────────────────────────────────────────────
 bot.on("polling_error", (err) => {
   logger.error({ err }, "Telegram polling error");
 });

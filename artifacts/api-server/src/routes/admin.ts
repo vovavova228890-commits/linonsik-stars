@@ -193,15 +193,29 @@ router.get("/settings", async (req, res): Promise<void> => {
     monoCard: s["monoCard"] ?? "",
     paymentRecipient: s["paymentRecipient"] ?? "",
     reviewLink: s["reviewLink"] ?? "",
+    reviewChannelId: s["reviewChannelId"] ?? "",
+    premiumPrice1: s["premiumPrice1"] ?? "0",
+    premiumPrice3: s["premiumPrice3"] ?? "0",
+    premiumPrice6: s["premiumPrice6"] ?? "0",
+    premiumPrice12: s["premiumPrice12"] ?? "0",
   });
 });
 
 // PATCH /api/admin/settings
 router.patch("/settings", async (req, res): Promise<void> => {
   const body = req.body as Record<string, string | number | null>;
-  const allowed = ["starsRate", "sellRate", "privatCard", "monoCard", "paymentRecipient", "reviewLink"];
+  const allowed = [
+    "starsRate", "sellRate", "privatCard", "monoCard", "paymentRecipient",
+    "reviewLink", "reviewChannelId",
+    "premiumPrice1", "premiumPrice3", "premiumPrice6", "premiumPrice12",
+  ];
   for (const key of allowed) {
     if (body[key] != null) {
+      // Auto-derive reviewLink from @username channel ID
+      if (key === "reviewChannelId" && String(body[key]).startsWith("@")) {
+        const username = String(body[key]).slice(1);
+        await setSetting("reviewLink", `https://t.me/${username}`);
+      }
       await setSetting(key, String(body[key]));
     }
   }
@@ -213,6 +227,11 @@ router.patch("/settings", async (req, res): Promise<void> => {
     monoCard: s["monoCard"] ?? "",
     paymentRecipient: s["paymentRecipient"] ?? "",
     reviewLink: s["reviewLink"] ?? "",
+    reviewChannelId: s["reviewChannelId"] ?? "",
+    premiumPrice1: s["premiumPrice1"] ?? "0",
+    premiumPrice3: s["premiumPrice3"] ?? "0",
+    premiumPrice6: s["premiumPrice6"] ?? "0",
+    premiumPrice12: s["premiumPrice12"] ?? "0",
   });
 });
 
