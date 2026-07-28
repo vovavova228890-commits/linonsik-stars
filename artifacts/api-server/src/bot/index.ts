@@ -230,6 +230,25 @@ async function handleMessage(msg: TelegramBot.Message) {
     return;
   }
 
+  // ── Calculator: user typed a stars amount ─────────────────────────────────
+  if (state.step === "calc_input") {
+    const parsed = parseInt(text.replace(/\s/g, ""), 10);
+    if (isNaN(parsed) || parsed <= 0) {
+      await bot.sendMessage(chatId, "❌ Введіть ціле число, наприклад <b>150</b>:", {
+        parse_mode: "HTML",
+      });
+      return;
+    }
+    const rate = parseFloat(String((state.data as any).rate ?? await getSetting("starsRate")));
+    const total = starsPrice(parsed, rate);
+    await bot.sendMessage(
+      chatId,
+      `⭐ <b>${parsed} Stars</b> = <b>${total} грн</b>\n\n✏️ Введіть іншу кількість або натисніть ❌ Скасувати:`,
+      { parse_mode: "HTML" }
+    );
+    return;
+  }
+
   // ── Support message from user ──────────────────────────────────────────────
   if (state.step === "await_support_message") {
     clearState(chatId);
@@ -351,10 +370,8 @@ async function handleMessage(msg: TelegramBot.Message) {
   }
 
   if (text === "📊 Калькулятор") {
+    clearState(chatId);
     const rate = parseFloat(await getSetting("starsRate"));
-    const starsLines = [50, 100, 200, 500, 1000]
-      .map((s) => `⭐ ${s} Stars = <b>${starsPrice(s, rate)} грн</b>`)
-      .join("\n");
 
     const [p1, p3, p6, p12] = await Promise.all([
       getSetting("premiumPrice1"),
@@ -368,20 +385,21 @@ async function handleMessage(msg: TelegramBot.Message) {
     let premiumSection = "";
     if (hasPremium) {
       const pl = [
-        parseFloat(p1) > 0 ? `💎 1 місяць = <b>${p1} грн</b>` : null,
-        parseFloat(p3) > 0 ? `💎 3 місяці = <b>${p3} грн</b>` : null,
-        parseFloat(p6) > 0 ? `💎 6 місяців = <b>${p6} грн</b>` : null,
-        parseFloat(p12) > 0 ? `💎 12 місяців = <b>${p12} грн</b>` : null,
+        parseFloat(p1) > 0 ? `💎 1 місяць — <b>${p1} грн</b>` : null,
+        parseFloat(p3) > 0 ? `💎 3 місяці — <b>${p3} грн</b>` : null,
+        parseFloat(p6) > 0 ? `💎 6 місяців — <b>${p6} грн</b>` : null,
+        parseFloat(p12) > 0 ? `💎 12 місяців — <b>${p12} грн</b>` : null,
       ]
         .filter(Boolean)
         .join("\n");
       premiumSection = `\n\n<b>Telegram Premium</b>\n${pl}`;
     }
 
+    setState(chatId, "calc_input", { rate });
     await bot.sendMessage(
       chatId,
-      `📊 <b>Калькулятор</b>\n\nКурс: ${rate} грн/зірка\n\n<b>Telegram Stars</b>\n${starsLines}${premiumSection}`,
-      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+      `📊 <b>Калькулятор</b>\n\nКурс: <b>${rate} грн/зірка</b>${premiumSection}\n\n✏️ Введіть кількість зірок — я порахую вартість:`,
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
     );
     return;
   }
@@ -1030,6 +1048,20 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         : `❌ Ваше замовлення #${orderId} відхилено.\n\nЯкщо є питання — зверніться до підтримки.`;
       try {
         await bot.sendMessage(user.telegramId, userMsg, { reply_markup: mainMenuKeyboard() });
+        // Ask for review after confirmed order
+        if (isConfirm) {
+          setTimeout(async () => {
+            try {
+              const userId = Number(user.telegramId);
+              setState(userId, "await_review_rating", {});
+              await bot.sendMessage(
+                user.telegramId,
+                `⭐ Дякуємо за замовлення! Будь ласка, залиште відгук — це займе лише секунду:`,
+                { reply_markup: starsRatingKeyboard() }
+              );
+            } catch {}
+          }, 3000);
+        }
       } catch {}
     }
 
