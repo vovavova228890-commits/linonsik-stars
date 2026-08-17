@@ -1,7 +1,7 @@
 import TelegramBot from "node-telegram-bot-api";
 import { db } from "@workspace/db";
 import { botUsersTable, botOrdersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
   mainMenuKeyboard,
@@ -15,6 +15,7 @@ import {
   reviewsKeyboard,
   starsRatingKeyboard,
   premiumKeyboard,
+  calculatorExitKeyboard,
 } from "./keyboards";
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 
@@ -26,7 +27,13 @@ const ADMIN_IDS = (process.env["ADMIN_IDS"] ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
-export const bot = new TelegramBot(TOKEN, { polling: true });
+export const bot = new TelegramBot(TOKEN, {
+  polling: {
+    interval: 1000,
+    autoStart: true,
+    params: { timeout: 30 },
+  },
+});
 
 // ─── State machine ────────────────────────────────────────────────────────────
 interface UserState {
@@ -77,6 +84,30 @@ async function ensureUser(msg: TelegramBot.Message) {
         .limit(1)
     )[0]
   );
+}
+
+async function hasConfirmedOrder(chatId: number): Promise<boolean> {
+  const [user] = await db
+    .select({ id: botUsersTable.id })
+    .from(botUsersTable)
+    .where(eq(botUsersTable.telegramId, String(chatId)))
+    .limit(1);
+  if (!user) return false;
+
+  const [order] = await db
+    .select({ id: botOrdersTable.id })
+    .from(botOrdersTable)
+    .where(and(eq(botOrdersTable.userId, user.id), eq(botOrdersTable.status, "confirmed")))
+    .limit(1);
+  return Boolean(order);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 async function notifyAdmins(text: string, orderId?: number) {
@@ -158,6 +189,15 @@ async function handleMessage(msg: TelegramBot.Message) {
   const chatId = msg.chat.id;
   const text = msg.text ?? "";
   const state = getState(chatId);
+
+  // Exit any active flow immediately. Admins return to their admin menu.
+  if (text === "❌ Скасувати" || text === "🚪 Вийти") {
+    clearState(chatId);
+    await bot.sendMessage(chatId, "✅ Вихід виконано.", {
+      reply_markup: isAdmin(chatId) ? adminMenuKeyboard() : mainMenuKeyboard(),
+    });
+    return;
+  }
 
   // ── Photo receipt ──────────────────────────────────────────────────────────
   if (msg.photo && state.step === "await_receipt") {
@@ -259,8 +299,8 @@ async function handleMessage(msg: TelegramBot.Message) {
     const total = starsPrice(parsed, rate);
     await bot.sendMessage(
       chatId,
-      `⭐ <b>${parsed} Stars</b> = <b>${total} грн</b>\n\n✏️ Введіть іншу кількість або натисніть ❌ Скасувати:`,
-      { parse_mode: "HTML" }
+      `⭐ <b>${parsed} Stars</b> = <b>${total} грн</b>\n\n✏️ Введіть іншу кількість або натисніть 🚪 Вийти:`,
+      { parse_mode: "HTML", reply_markup: calculatorExitKeyboard() }
     );
     return;
   }
@@ -294,6 +334,14 @@ async function handleMessage(msg: TelegramBot.Message) {
 
   // ── Review text ────────────────────────────────────────────────────────────
   if (state.step === "await_review_text") {
+    if (!(await hasConfirmedOrder(chatId))) {
+      clearState(chatId);
+      await bot.sendMessage(chatId, "❌ Відгук доступний після підтвердженої покупки.", {
+        reply_markup: mainMenuKeyboard(),
+      });
+      return;
+    }
+
     const { rating, ratingStars } = state.data as { rating: number; ratingStars: string };
     clearState(chatId);
 
@@ -303,8 +351,8 @@ async function handleMessage(msg: TelegramBot.Message) {
     const channelId = await getSetting("reviewChannelId");
     const postText =
       `${ratingStars} <b>${rating}/5</b>\n\n` +
-      `💬 ${text}\n\n` +
-      `— ${authorTag}`;
+      `💬 ${escapeHtml(text)}\n\n` +
+      `— ${escapeHtml(authorTag)}`;
 
     let posted = false;
     if (channelId) {
@@ -415,18 +463,22 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(
       chatId,
       `📊 <b>Калькулятор</b>\n\nКурс: <b>${rate} грн/зірка</b>${premiumSection}\n\n✏️ Введіть кількість зірок — я порахую вартість:`,
-      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
+      { parse_mode: "HTML", reply_markup: calculatorExitKeyboard() }
     );
     return;
   }
 
   if (text === "💬 Відгуки") {
     clearState(chatId);
-    setState(chatId, "await_review_rating", {});
+    const configuredLink = await getSetting("reviewLink");
+    const channelId = await getSetting("reviewChannelId");
+    const link = configuredLink || channelLink(channelId);
     await bot.sendMessage(
       chatId,
-      "⭐ Оцініть нас від 1 до 5:",
-      { reply_markup: starsRatingKeyboard() }
+      link
+        ? "💬 Відгуки наших клієнтів:"
+        : "💬 Канал відгуків ще не налаштовано. Зверніться до адміністратора.",
+      { reply_markup: link ? reviewsKeyboard(link) : mainMenuKeyboard() }
     );
     return;
   }
@@ -960,7 +1012,12 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     const friendUsername = parts[4] ?? "";
 
     const rate = parseFloat(await getSetting("starsRate"));
-    const amount = starsPrice(stars, rate);
+    const selectedPaymentState = getState(chatId);
+    const savedAmount =
+      selectedPaymentState.step === "select_payment"
+        ? Number(selectedPaymentState.data.amount)
+        : NaN;
+    const amount = Number.isFinite(savedAmount) ? savedAmount : starsPrice(stars, rate);
 
     const cardKey =
       method === "privat" ? "privatCard" : method === "mono" ? "monoCard" : "abankCard";
@@ -987,6 +1044,12 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
   // ── Review rating selected ─────────────────────────────────────────────────
   if (data.startsWith("review_rate:")) {
     const rating = parseInt(data.split(":")[1], 10);
+    if (rating < 1 || rating > 5 || !(await hasConfirmedOrder(chatId))) {
+      await bot.sendMessage(chatId, "❌ Відгук доступний після підтвердженої покупки.", {
+        reply_markup: mainMenuKeyboard(),
+      });
+      return;
+    }
     const ratingStars = "⭐".repeat(rating);
     setState(chatId, "await_review_text", { rating, ratingStars });
     await bot.sendMessage(
@@ -1089,17 +1152,13 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         await bot.sendMessage(user.telegramId, userMsg, { reply_markup: mainMenuKeyboard() });
         // Ask for review after confirmed order
         if (isConfirm) {
-          setTimeout(async () => {
-            try {
-              const userId = Number(user.telegramId);
-              setState(userId, "await_review_rating", {});
-              await bot.sendMessage(
-                user.telegramId,
-                `⭐ Дякуємо за замовлення! Будь ласка, залиште відгук — це займе лише секунду:`,
-                { reply_markup: starsRatingKeyboard() }
-              );
-            } catch {}
-          }, 3000);
+          const userId = Number(user.telegramId);
+          setState(userId, "await_review_rating", { orderId });
+          await bot.sendMessage(
+            user.telegramId,
+            `⭐ Дякуємо за замовлення! Будь ласка, залиште відгук — це займе лише секунду:`,
+            { reply_markup: starsRatingKeyboard() }
+          );
         }
       } catch {}
     }
@@ -1117,7 +1176,26 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
 
 // ─── Polling error handler ────────────────────────────────────────────────────
 bot.on("polling_error", (err) => {
-  logger.error({ err }, "Telegram polling error");
+  const errorCode = (err as any).response?.body?.error_code;
+  if (errorCode === 409) {
+    logger.warn({ err }, "Telegram polling conflict; another bot instance may still be stopping");
+  } else {
+    logger.error({ err }, "Telegram polling error; retrying automatically");
+  }
 });
+
+const shutdown = async (signal: string) => {
+  logger.info({ signal }, "Stopping Telegram bot gracefully");
+  try {
+    await bot.stopPolling();
+  } catch (e) {
+    logger.warn({ e }, "Telegram polling was already stopped");
+  } finally {
+    process.exit(0);
+  }
+};
+
+process.once("SIGTERM", () => void shutdown("SIGTERM"));
+process.once("SIGINT", () => void shutdown("SIGINT"));
 
 logger.info("Telegram bot started with polling");

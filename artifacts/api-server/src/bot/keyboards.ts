@@ -84,6 +84,11 @@ export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   resize_keyboard: true,
 });
 
+export const calculatorExitKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
+  keyboard: [[{ text: "🚪 Вийти" }]],
+  resize_keyboard: true,
+});
+
 export const supportReplyKeyboard = (fromChatId: number): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [{ text: "✉️ Відповісти", callback_data: `support_reply:${fromChatId}` }],
