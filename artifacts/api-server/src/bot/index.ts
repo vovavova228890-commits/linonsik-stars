@@ -59,6 +59,24 @@ function isAdmin(chatId: number): boolean {
   return ADMIN_IDS.includes(String(chatId));
 }
 
+async function isBlockedUser(chatId: number): Promise<boolean> {
+  if (isAdmin(chatId)) return false;
+  const [user] = await db
+    .select({ isBlocked: botUsersTable.isBlocked })
+    .from(botUsersTable)
+    .where(eq(botUsersTable.telegramId, String(chatId)))
+    .limit(1);
+  return Boolean(user?.isBlocked);
+}
+
+async function denyBlockedUser(chatId: number) {
+  clearState(chatId);
+  await bot.sendMessage(
+    chatId,
+    "⛔ Ваш доступ до бота заблоковано адміністратором. Зверніться до підтримки."
+  );
+}
+
 async function ensureUser(msg: TelegramBot.Message) {
   const tg = msg.from!;
   const existing = await db
@@ -151,6 +169,10 @@ async function getPaymentMethods() {
 // ─── /start ───────────────────────────────────────────────────────────────────
 bot.onText(/\/start/, async (msg) => {
   const chatId = msg.chat.id;
+  if (await isBlockedUser(chatId)) {
+    await denyBlockedUser(chatId);
+    return;
+  }
   clearState(chatId);
   try {
     await ensureUser(msg);
@@ -168,6 +190,10 @@ bot.onText(/\/start/, async (msg) => {
 // ─── Admin command ────────────────────────────────────────────────────────────
 bot.onText(/\/admin/, async (msg) => {
   const chatId = msg.chat.id;
+  if (await isBlockedUser(chatId)) {
+    await denyBlockedUser(chatId);
+    return;
+  }
   if (!isAdmin(chatId)) {
     await bot.sendMessage(chatId, "⛔ Немає доступу.");
     return;
@@ -189,6 +215,15 @@ async function handleMessage(msg: TelegramBot.Message) {
   const chatId = msg.chat.id;
   const text = msg.text ?? "";
   const state = getState(chatId);
+
+  // /start and /admin are handled by their dedicated handlers above.
+  // Avoid sending a duplicate response for those commands.
+  if (/^\/(start|admin)\b/.test(text)) return;
+
+  if (await isBlockedUser(chatId)) {
+    await denyBlockedUser(chatId);
+    return;
+  }
 
   // Exit any active flow immediately. Admins return to their admin menu.
   if (text === "❌ Скасувати" || text === "🚪 Вийти") {
@@ -871,6 +906,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
         return;
       }
       await db.update(botUsersTable).set({ isBlocked: true }).where(eq(botUsersTable.id, users[0].id));
+      clearState(Number(users[0].telegramId));
       clearState(chatId);
       await bot.sendMessage(chatId, `🚫 Користувача ${users[0].firstName} заблоковано.`, {
         reply_markup: adminMenuKeyboard(),
@@ -959,6 +995,11 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
   const data = query.data ?? "";
 
   await bot.answerCallbackQuery(query.id);
+
+  if (await isBlockedUser(chatId)) {
+    await denyBlockedUser(chatId);
+    return;
+  }
 
   // ── buy_for:self | buy_for:friend ──────────────────────────────────────────
   if (data.startsWith("buy_for:")) {
