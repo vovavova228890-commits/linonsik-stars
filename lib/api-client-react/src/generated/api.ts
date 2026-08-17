@@ -25,6 +25,9 @@ import type {
   BotUser,
   BroadcastInput,
   BroadcastResult,
+  CustomButton,
+  CustomButtonInput,
+  CustomButtonUpdate,
   HealthStatus,
   ListOrdersParams,
   ListUsersParams,
@@ -676,6 +679,297 @@ export const useUpdateSettings = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateSettingsMutationOptions(options));
+    }
+
+export const getListCustomButtonsUrl = () => {
+
+
+
+
+  return `/api/admin/custom-buttons`
+}
+
+/**
+ * @summary List custom bot menu buttons
+ */
+export const listCustomButtons = async ( options?: RequestInit): Promise<CustomButton[]> => {
+
+  return customFetch<CustomButton[]>(getListCustomButtonsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomButtonsQueryKey = () => {
+    return [
+    `/api/admin/custom-buttons`
+    ] as const;
+    }
+
+
+export const getListCustomButtonsQueryOptions = <TData = Awaited<ReturnType<typeof listCustomButtons>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomButtons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomButtonsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomButtons>>> = ({ signal }) => listCustomButtons({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomButtons>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomButtonsQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomButtons>>>
+export type ListCustomButtonsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List custom bot menu buttons
+ */
+
+export function useListCustomButtons<TData = Awaited<ReturnType<typeof listCustomButtons>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomButtons>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomButtonsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCustomButtonUrl = () => {
+
+
+
+
+  return `/api/admin/custom-buttons`
+}
+
+/**
+ * @summary Create a custom bot menu button
+ */
+export const createCustomButton = async (customButtonInput: CustomButtonInput, options?: RequestInit): Promise<CustomButton> => {
+
+  return customFetch<CustomButton>(getCreateCustomButtonUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customButtonInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCustomButtonMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomButton>>, TError,{data: BodyType<CustomButtonInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomButton>>, TError,{data: BodyType<CustomButtonInput>}, TContext> => {
+
+const mutationKey = ['createCustomButton'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomButton>>, {data: BodyType<CustomButtonInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCustomButton(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomButtonMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomButton>>>
+    export type CreateCustomButtonMutationBody = BodyType<CustomButtonInput>
+    export type CreateCustomButtonMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a custom bot menu button
+ */
+export const useCreateCustomButton = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomButton>>, TError,{data: BodyType<CustomButtonInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomButton>>,
+        TError,
+        {data: BodyType<CustomButtonInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomButtonMutationOptions(options));
+    }
+
+export const getUpdateCustomButtonUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/custom-buttons/${id}`
+}
+
+/**
+ * @summary Update a custom bot menu button
+ */
+export const updateCustomButton = async (id: number,
+    customButtonUpdate: CustomButtonUpdate, options?: RequestInit): Promise<CustomButton> => {
+
+  return customFetch<CustomButton>(getUpdateCustomButtonUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(customButtonUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCustomButtonMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomButton>>, TError,{id: number;data: BodyType<CustomButtonUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomButton>>, TError,{id: number;data: BodyType<CustomButtonUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomButton'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomButton>>, {id: number;data: BodyType<CustomButtonUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCustomButton(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomButtonMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomButton>>>
+    export type UpdateCustomButtonMutationBody = BodyType<CustomButtonUpdate>
+    export type UpdateCustomButtonMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a custom bot menu button
+ */
+export const useUpdateCustomButton = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomButton>>, TError,{id: number;data: BodyType<CustomButtonUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomButton>>,
+        TError,
+        {id: number;data: BodyType<CustomButtonUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomButtonMutationOptions(options));
+    }
+
+export const getDeleteCustomButtonUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/custom-buttons/${id}`
+}
+
+/**
+ * @summary Delete a custom bot menu button
+ */
+export const deleteCustomButton = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteCustomButtonUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCustomButtonMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomButton>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCustomButton>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteCustomButton'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCustomButton>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCustomButton(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCustomButtonMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomButton>>>
+
+    export type DeleteCustomButtonMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a custom bot menu button
+ */
+export const useDeleteCustomButton = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomButton>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCustomButton>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCustomButtonMutationOptions(options));
     }
 
 export const getSendBroadcastUrl = () => {

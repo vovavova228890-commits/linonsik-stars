@@ -1,0 +1,1 @@
+- [Review bonus policy](review-bonus-policy.md) — one accepted review per confirmed order awards one bonus Star.

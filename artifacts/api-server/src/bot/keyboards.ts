@@ -1,10 +1,17 @@
 import TelegramBot from "node-telegram-bot-api";
 
+let customMenuButtonLabels: string[] = [];
+
+export function setCustomMenuButtonLabels(labels: string[]) {
+  customMenuButtonLabels = labels.slice(0, 12);
+}
+
 export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [
     [{ text: "⭐ Купити Stars" }, { text: "💬 Відгуки" }, { text: "📊 Калькулятор" }],
     [{ text: "💎 Telegram Premium" }, { text: "🛎 Служба підтримки" }, { text: "👤 Мій профіль" }],
     [{ text: "🦊 Продати Stars" }],
+    ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
 });
@@ -87,6 +94,13 @@ export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
 export const calculatorExitKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [[{ text: "🚪 Вийти" }]],
   resize_keyboard: true,
+});
+
+export const calculatorModeKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [{ text: "⭐ Stars → грн", callback_data: "calc_mode:stars_to_uah" }],
+    [{ text: "💰 грн → Stars", callback_data: "calc_mode:uah_to_stars" }],
+  ],
 });
 
 export const supportReplyKeyboard = (fromChatId: number): TelegramBot.InlineKeyboardMarkup => ({

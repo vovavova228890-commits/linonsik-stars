@@ -16,7 +16,19 @@ export interface SettingsUpdate {
   /** @nullable */
   monoCard?: string | null;
   /** @nullable */
+  abankCard?: string | null;
+  /** @nullable */
   paymentRecipient?: string | null;
   /** @nullable */
   reviewLink?: string | null;
+  /** @nullable */
+  reviewChannelId?: string | null;
+  /** @nullable */
+  premiumPrice1?: string | null;
+  /** @nullable */
+  premiumPrice3?: string | null;
+  /** @nullable */
+  premiumPrice6?: string | null;
+  /** @nullable */
+  premiumPrice12?: string | null;
 }

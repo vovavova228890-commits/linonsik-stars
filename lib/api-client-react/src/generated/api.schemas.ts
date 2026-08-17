@@ -87,8 +87,14 @@ export interface BotSettings {
   sellRate: number;
   privatCard: string;
   monoCard: string;
+  abankCard: string;
   paymentRecipient: string;
   reviewLink: string;
+  reviewChannelId: string;
+  premiumPrice1: string;
+  premiumPrice3: string;
+  premiumPrice6: string;
+  premiumPrice12: string;
 }
 
 export interface SettingsUpdate {
@@ -101,9 +107,63 @@ export interface SettingsUpdate {
   /** @nullable */
   monoCard?: string | null;
   /** @nullable */
+  abankCard?: string | null;
+  /** @nullable */
   paymentRecipient?: string | null;
   /** @nullable */
   reviewLink?: string | null;
+  /** @nullable */
+  reviewChannelId?: string | null;
+  /** @nullable */
+  premiumPrice1?: string | null;
+  /** @nullable */
+  premiumPrice3?: string | null;
+  /** @nullable */
+  premiumPrice6?: string | null;
+  /** @nullable */
+  premiumPrice12?: string | null;
+}
+
+export interface CustomButton {
+  id: number;
+  label: string;
+  response: string;
+  sortOrder: number;
+}
+
+export interface CustomButtonInput {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  label: string;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  response: string;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
+export interface CustomButtonUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     * @nullable
+     */
+  label?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     * @nullable
+     */
+  response?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  sortOrder?: number | null;
 }
 
 export interface BroadcastInput {

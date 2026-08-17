@@ -175,6 +175,82 @@ paths:
               schema:
                 $ref: "#/components/schemas/BotSettings"
 
+  /admin/custom-buttons:
+    get:
+      operationId: listCustomButtons
+      tags: [admin]
+      summary: List custom bot menu buttons
+      responses:
+        "200":
+          description: Custom buttons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomButton"
+    post:
+      operationId: createCustomButton
+      tags: [admin]
+      summary: Create a custom bot menu button
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomButtonInput"
+      responses:
+        "201":
+          description: Created button
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomButton"
+        "400":
+          description: Invalid button
+
+  /admin/custom-buttons/{id}:
+    patch:
+      operationId: updateCustomButton
+      tags: [admin]
+      summary: Update a custom bot menu button
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomButtonUpdate"
+      responses:
+        "200":
+          description: Updated button
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomButton"
+        "404":
+          description: Button not found
+    delete:
+      operationId: deleteCustomButton
+      tags: [admin]
+      summary: Delete a custom bot menu button
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Button not found
+
   /admin/broadcast:
     post:
       operationId: sendBroadcast
@@ -346,7 +422,7 @@ components:
 
     BotSettings:
       type: object
-      required: [starsRate, sellRate, privatCard, monoCard, paymentRecipient, reviewLink]
+      required: [starsRate, sellRate, privatCard, monoCard, abankCard, paymentRecipient, reviewLink, reviewChannelId, premiumPrice1, premiumPrice3, premiumPrice6, premiumPrice12]
       properties:
         starsRate:
           type: number
@@ -356,9 +432,21 @@ components:
           type: string
         monoCard:
           type: string
+        abankCard:
+          type: string
         paymentRecipient:
           type: string
         reviewLink:
+          type: string
+        reviewChannelId:
+          type: string
+        premiumPrice1:
+          type: string
+        premiumPrice3:
+          type: string
+        premiumPrice6:
+          type: string
+        premiumPrice12:
           type: string
 
     SettingsUpdate:
@@ -372,10 +460,66 @@ components:
           type: ["string", "null"]
         monoCard:
           type: ["string", "null"]
+        abankCard:
+          type: ["string", "null"]
         paymentRecipient:
           type: ["string", "null"]
         reviewLink:
           type: ["string", "null"]
+        reviewChannelId:
+          type: ["string", "null"]
+        premiumPrice1:
+          type: ["string", "null"]
+        premiumPrice3:
+          type: ["string", "null"]
+        premiumPrice6:
+          type: ["string", "null"]
+        premiumPrice12:
+          type: ["string", "null"]
+
+    CustomButton:
+      type: object
+      required: [id, label, response, sortOrder]
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        response:
+          type: string
+        sortOrder:
+          type: integer
+
+    CustomButtonInput:
+      type: object
+      required: [label, response]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 64
+        response:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        sortOrder:
+          type: integer
+          minimum: 0
+
+    CustomButtonUpdate:
+      type: object
+      properties:
+        label:
+          type: ["string", "null"]
+          minLength: 1
+          maxLength: 64
+        response:
+          type: ["string", "null"]
+          minLength: 1
+          maxLength: 4000
+        sortOrder:
+          type: ["integer", "null"]
+          minimum: 0
 
     BroadcastInput:
       type: object

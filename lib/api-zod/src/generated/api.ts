@@ -149,8 +149,14 @@ export const GetSettingsResponse = zod.object({
   "sellRate": zod.number(),
   "privatCard": zod.string(),
   "monoCard": zod.string(),
+  "abankCard": zod.string(),
   "paymentRecipient": zod.string(),
-  "reviewLink": zod.string()
+  "reviewLink": zod.string(),
+  "reviewChannelId": zod.string(),
+  "premiumPrice1": zod.string(),
+  "premiumPrice3": zod.string(),
+  "premiumPrice6": zod.string(),
+  "premiumPrice12": zod.string()
 })
 
 
@@ -162,8 +168,14 @@ export const UpdateSettingsBody = zod.object({
   "sellRate": zod.number().nullish(),
   "privatCard": zod.string().nullish(),
   "monoCard": zod.string().nullish(),
+  "abankCard": zod.string().nullish(),
   "paymentRecipient": zod.string().nullish(),
-  "reviewLink": zod.string().nullish()
+  "reviewLink": zod.string().nullish(),
+  "reviewChannelId": zod.string().nullish(),
+  "premiumPrice1": zod.string().nullish(),
+  "premiumPrice3": zod.string().nullish(),
+  "premiumPrice6": zod.string().nullish(),
+  "premiumPrice12": zod.string().nullish()
 })
 
 export const UpdateSettingsResponse = zod.object({
@@ -171,9 +183,91 @@ export const UpdateSettingsResponse = zod.object({
   "sellRate": zod.number(),
   "privatCard": zod.string(),
   "monoCard": zod.string(),
+  "abankCard": zod.string(),
   "paymentRecipient": zod.string(),
-  "reviewLink": zod.string()
+  "reviewLink": zod.string(),
+  "reviewChannelId": zod.string(),
+  "premiumPrice1": zod.string(),
+  "premiumPrice3": zod.string(),
+  "premiumPrice6": zod.string(),
+  "premiumPrice12": zod.string()
 })
+
+
+/**
+ * @summary List custom bot menu buttons
+ */
+export const ListCustomButtonsResponseItem = zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "response": zod.string(),
+  "sortOrder": zod.number()
+})
+export const ListCustomButtonsResponse = zod.array(ListCustomButtonsResponseItem)
+
+
+/**
+ * @summary Create a custom bot menu button
+ */
+export const createCustomButtonBodyLabelMax = 64;
+
+export const createCustomButtonBodyResponseMax = 4000;
+
+export const createCustomButtonBodySortOrderMin = 0;
+
+
+
+export const CreateCustomButtonBody = zod.object({
+  "label": zod.string().min(1).max(createCustomButtonBodyLabelMax),
+  "response": zod.string().min(1).max(createCustomButtonBodyResponseMax),
+  "sortOrder": zod.number().min(createCustomButtonBodySortOrderMin).optional()
+})
+
+export const CreateCustomButtonResponse = zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "response": zod.string(),
+  "sortOrder": zod.number()
+})
+
+
+/**
+ * @summary Update a custom bot menu button
+ */
+export const UpdateCustomButtonParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const updateCustomButtonBodyLabelMax = 64;
+
+export const updateCustomButtonBodyResponseMax = 4000;
+
+export const updateCustomButtonBodySortOrderMin = 0;
+
+
+
+export const UpdateCustomButtonBody = zod.object({
+  "label": zod.string().min(1).max(updateCustomButtonBodyLabelMax).nullish(),
+  "response": zod.string().min(1).max(updateCustomButtonBodyResponseMax).nullish(),
+  "sortOrder": zod.number().min(updateCustomButtonBodySortOrderMin).nullish()
+})
+
+export const UpdateCustomButtonResponse = zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "response": zod.string(),
+  "sortOrder": zod.number()
+})
+
+
+/**
+ * @summary Delete a custom bot menu button
+ */
+export const DeleteCustomButtonParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteCustomButtonResponse = zod.void()
 
 
 /**

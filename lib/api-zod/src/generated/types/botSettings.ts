@@ -11,6 +11,12 @@ export interface BotSettings {
   sellRate: number;
   privatCard: string;
   monoCard: string;
+  abankCard: string;
   paymentRecipient: string;
   reviewLink: string;
+  reviewChannelId: string;
+  premiumPrice1: string;
+  premiumPrice3: string;
+  premiumPrice6: string;
+  premiumPrice12: string;
 }
