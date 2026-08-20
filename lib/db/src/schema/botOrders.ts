@@ -8,6 +8,7 @@ export const botOrdersTable = pgTable("bot_orders", {
   userId: integer("user_id").notNull().references(() => botUsersTable.id),
   type: text("type").notNull(), // 'stars' | 'premium' | 'sell_stars'
   stars: integer("stars"),
+  bonusStarsUsed: integer("bonus_stars_used").notNull().default(0),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method").notNull(), // 'privat' | 'mono'
   status: text("status").notNull().default("pending"), // 'pending' | 'confirmed' | 'rejected'

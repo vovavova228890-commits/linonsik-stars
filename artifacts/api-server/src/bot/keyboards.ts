@@ -103,6 +103,38 @@ export const calculatorModeKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   ],
 });
 
+export const bonusProfileKeyboard = (balance: number): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    ...(balance >= 50
+      ? [[{ text: "🎁 Вивести бонуси", callback_data: "bonus_withdraw:start" }]]
+      : []),
+    ...(balance > 0
+      ? [[{ text: "➕ Додати бонуси до замовлення", callback_data: "bonus_order:start" }]]
+      : []),
+  ],
+});
+
+export const bonusOrderKeyboard = (
+  baseStars: number,
+  forWhom: string,
+  username: string,
+  balance: number,
+): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [{ text: "➡️ Без бонусів", callback_data: `bonus_order:skip:${baseStars}:${forWhom}:${username}` }],
+    [{ text: `🎁 Додати всі бонуси (+${balance} ⭐️)`, callback_data: `bonus_order:use:${baseStars}:${forWhom}:${username}` }],
+  ],
+});
+
+export const bonusWithdrawalAdminKeyboard = (withdrawalId: number): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [
+      { text: "✅ Виплатити", callback_data: `bonus_withdraw:approve:${withdrawalId}` },
+      { text: "❌ Відхилити", callback_data: `bonus_withdraw:reject:${withdrawalId}` },
+    ],
+  ],
+});
+
 export const supportReplyKeyboard = (fromChatId: number): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [{ text: "✉️ Відповісти", callback_data: `support_reply:${fromChatId}` }],

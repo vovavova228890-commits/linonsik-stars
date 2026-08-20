@@ -3,3 +3,4 @@ export * from "./botOrders";
 export * from "./botSettings";
 export * from "./botReviews";
 export * from "./botCustomButtons";
+export * from "./botBonusWithdrawals";
