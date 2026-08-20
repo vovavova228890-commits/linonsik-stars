@@ -518,9 +518,7 @@ async function handleMessage(msg: TelegramBot.Message) {
       `├📅 Дата: ${reviewDate}\n` +
       `├🌟 Оцінка: ${ratingStars}\n` +
       `├🛒 Куплено: ${currentOrderStars} ⭐️\n` +
-      `├📚 Всього куплено: ${totalPurchasedStars} ⭐️\n` +
-      `├💫 Виведено: ⭐️\n` +
-      `╰📊 Всього: ${"⭐️".repeat(Math.max(totalBonusStars, 1))}`;
+      `╰📚 Всього куплено: ${totalPurchasedStars} ⭐️`;
 
     let posted = false;
     if (channelId) {
