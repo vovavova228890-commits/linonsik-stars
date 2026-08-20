@@ -1,17 +1,31 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useGetSettings, useUpdateSettings, getGetSettingsQueryKey } from "@workspace/api-client-react";
+import {
+  useGetSettings,
+  useUpdateSettings,
+  getGetSettingsQueryKey,
+  useListCustomButtons,
+  useCreateCustomButton,
+  useDeleteCustomButton,
+  getListCustomButtonsQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Save, Info } from "lucide-react";
+import { Loader2, Save, Info, Trash2, Plus } from "lucide-react";
 
 export default function Settings() {
   const queryClient = useQueryClient();
   const { data: settings, isLoading } = useGetSettings();
   const updateSettings = useUpdateSettings();
+  const { data: customButtons = [] } = useListCustomButtons();
+  const createCustomButton = useCreateCustomButton();
+  const deleteCustomButton = useDeleteCustomButton();
+  const [customButtonLabel, setCustomButtonLabel] = useState("");
+  const [customButtonResponse, setCustomButtonResponse] = useState("");
+  const [customButtonSortOrder, setCustomButtonSortOrder] = useState("0");
 
   const [formData, setFormData] = useState({
     starsRate: "",
@@ -81,6 +95,46 @@ export default function Settings() {
           toast.error("Помилка при збереженні налаштувань");
         },
       }
+    );
+  };
+
+  const handleAddCustomButton = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customButtonLabel.trim() || !customButtonResponse.trim()) {
+      toast.error("Вкажіть назву кнопки та відповідь бота");
+      return;
+    }
+    createCustomButton.mutate(
+      {
+        data: {
+          label: customButtonLabel.trim(),
+          response: customButtonResponse,
+          sortOrder: Math.max(0, parseInt(customButtonSortOrder, 10) || 0),
+        },
+      },
+      {
+        onSuccess: () => {
+          setCustomButtonLabel("");
+          setCustomButtonResponse("");
+          setCustomButtonSortOrder("0");
+          toast.success("Кнопку додано до меню бота");
+          queryClient.invalidateQueries({ queryKey: getListCustomButtonsQueryKey() });
+        },
+        onError: () => toast.error("Не вдалося додати кнопку"),
+      },
+    );
+  };
+
+  const handleDeleteCustomButton = (id: number) => {
+    deleteCustomButton.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          toast.success("Кнопку видалено");
+          queryClient.invalidateQueries({ queryKey: getListCustomButtonsQueryKey() });
+        },
+        onError: () => toast.error("Не вдалося видалити кнопку"),
+      },
     );
   };
 
@@ -285,6 +339,80 @@ export default function Settings() {
                 </ol>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Custom bot menu buttons */}
+        <Card>
+          <CardHeader>
+            <CardTitle>🧩 Додаткові кнопки бота</CardTitle>
+            <CardDescription>
+              Створіть кнопку в головному меню та вкажіть, який текст бот має надіслати у відповідь.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="grid gap-4 md:grid-cols-[1fr_1fr_120px_auto] items-end">
+              <div className="space-y-2">
+                <Label htmlFor="customButtonLabel">Назва кнопки</Label>
+                <Input
+                  id="customButtonLabel"
+                  value={customButtonLabel}
+                  onChange={(e) => setCustomButtonLabel(e.target.value)}
+                  placeholder="🎁 Купити TON"
+                  maxLength={64}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customButtonResponse">Відповідь бота</Label>
+                <Input
+                  id="customButtonResponse"
+                  value={customButtonResponse}
+                  onChange={(e) => setCustomButtonResponse(e.target.value)}
+                  placeholder="Напишіть текст відповіді..."
+                  maxLength={4000}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customButtonSortOrder">Порядок</Label>
+                <Input
+                  id="customButtonSortOrder"
+                  type="number"
+                  min="0"
+                  value={customButtonSortOrder}
+                  onChange={(e) => setCustomButtonSortOrder(e.target.value)}
+                />
+              </div>
+              <Button type="button" onClick={handleAddCustomButton} disabled={createCustomButton.isPending}>
+                {createCustomButton.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                Додати
+              </Button>
+            </div>
+
+            {customButtons.length > 0 ? (
+              <div className="space-y-2">
+                {customButtons.map((button) => (
+                  <div key={button.id} className="flex items-start justify-between gap-3 rounded-lg border p-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{button.label}</p>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{button.response}</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-destructive"
+                      onClick={() => handleDeleteCustomButton(button.id)}
+                      disabled={deleteCustomButton.isPending}
+                      aria-label={`Видалити ${button.label}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Кастомних кнопок ще немає.</p>
+            )}
           </CardContent>
         </Card>
 

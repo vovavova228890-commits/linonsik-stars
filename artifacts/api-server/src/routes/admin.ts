@@ -1,9 +1,16 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { botUsersTable, botOrdersTable } from "@workspace/db";
-import { eq, desc, ilike, or, count, sum, sql } from "drizzle-orm";
+import { botUsersTable, botOrdersTable, botCustomButtonsTable } from "@workspace/db";
+import { eq, desc, ilike, or, count, sum, sql, asc } from "drizzle-orm";
+import {
+  CreateCustomButtonBody,
+  UpdateCustomButtonParams,
+  UpdateCustomButtonBody,
+  DeleteCustomButtonParams,
+} from "@workspace/api-zod";
 import { getAllSettings, setSetting } from "../bot/settings";
 import { logger } from "../lib/logger";
+import { refreshCustomMenuButtons } from "../bot/customButtons";
 
 const router = Router();
 
@@ -235,6 +242,74 @@ router.patch("/settings", async (req, res): Promise<void> => {
     premiumPrice6: s["premiumPrice6"] ?? "0",
     premiumPrice12: s["premiumPrice12"] ?? "0",
   });
+});
+
+router.get("/custom-buttons", async (_req, res): Promise<void> => {
+  const buttons = await db
+    .select()
+    .from(botCustomButtonsTable)
+    .orderBy(asc(botCustomButtonsTable.sortOrder), asc(botCustomButtonsTable.id));
+  res.json(buttons);
+});
+
+router.post("/custom-buttons", async (req, res): Promise<void> => {
+  const parsed = CreateCustomButtonBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [button] = await db
+    .insert(botCustomButtonsTable)
+    .values({
+      label: parsed.data.label.trim(),
+      response: parsed.data.response,
+      sortOrder: parsed.data.sortOrder ?? 0,
+    })
+    .returning();
+  await refreshCustomMenuButtons();
+  res.status(201).json(button);
+});
+
+router.patch("/custom-buttons/:id", async (req, res): Promise<void> => {
+  const params = UpdateCustomButtonParams.safeParse(req.params);
+  const parsed = UpdateCustomButtonBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "Invalid custom button data" });
+    return;
+  }
+  const updates: Partial<typeof botCustomButtonsTable.$inferInsert> = {};
+  if (parsed.data.label != null) updates.label = parsed.data.label.trim();
+  if (parsed.data.response != null) updates.response = parsed.data.response;
+  if (parsed.data.sortOrder != null) updates.sortOrder = parsed.data.sortOrder;
+  const [button] = await db
+    .update(botCustomButtonsTable)
+    .set(updates)
+    .where(eq(botCustomButtonsTable.id, params.data.id))
+    .returning();
+  if (!button) {
+    res.status(404).json({ error: "Button not found" });
+    return;
+  }
+  await refreshCustomMenuButtons();
+  res.json(button);
+});
+
+router.delete("/custom-buttons/:id", async (req, res): Promise<void> => {
+  const params = DeleteCustomButtonParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid button id" });
+    return;
+  }
+  const [button] = await db
+    .delete(botCustomButtonsTable)
+    .where(eq(botCustomButtonsTable.id, params.data.id))
+    .returning();
+  if (!button) {
+    res.status(404).json({ error: "Button not found" });
+    return;
+  }
+  await refreshCustomMenuButtons();
+  res.sendStatus(204);
 });
 
 // POST /api/admin/broadcast
