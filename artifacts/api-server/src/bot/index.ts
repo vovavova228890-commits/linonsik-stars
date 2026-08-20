@@ -499,6 +499,8 @@ async function handleMessage(msg: TelegramBot.Message) {
       .set({ balance: String(newBalance) })
       .where(eq(botUsersTable.id, reviewContext.user.id));
     const totalBonusStars = await getReviewBonusTotal(reviewContext.user.id);
+    const totalPurchasedStars = await getPurchasedStarsTotal(reviewContext.user.id);
+    const currentOrderStars = Number(reviewContext.order.stars ?? 0);
 
     const from = msg.from!;
     const clientName = [reviewContext.user.firstName, reviewContext.user.lastName]
@@ -515,6 +517,8 @@ async function handleMessage(msg: TelegramBot.Message) {
       `├📝 Коментар: ${escapeHtml(text)}\n` +
       `├📅 Дата: ${reviewDate}\n` +
       `├🌟 Оцінка: ${ratingStars}\n` +
+      `├🛒 Куплено: ${currentOrderStars} ⭐️\n` +
+      `├📚 Всього куплено: ${totalPurchasedStars} ⭐️\n` +
       `├💫 Виведено: ⭐️\n` +
       `╰📊 Всього: ${"⭐️".repeat(Math.max(totalBonusStars, 1))}`;
 
@@ -1103,6 +1107,21 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
 
   if (await isBlockedUser(chatId)) {
     await denyBlockedUser(chatId);
+    return;
+  }
+
+  if (data.startsWith("calc_mode:")) {
+    const mode = data.split(":")[1] as "stars_to_uah" | "uah_to_stars";
+    if (mode !== "stars_to_uah" && mode !== "uah_to_stars") return;
+    const rate = parseFloat(await getSetting("starsRate"));
+    setState(chatId, "calc_input", { rate, mode });
+    await bot.sendMessage(
+      chatId,
+      mode === "stars_to_uah"
+        ? `⭐ Курс: <b>${rate} грн/Star</b>\n\nВведіть кількість Stars:`
+        : `💰 Курс: <b>${rate} грн/Star</b>\n\nВведіть суму в гривнях:`,
+      { parse_mode: "HTML", reply_markup: calculatorExitKeyboard() },
+    );
     return;
   }
 
