@@ -1,6 +1,11 @@
 import TelegramBot from "node-telegram-bot-api";
 import { db } from "@workspace/db";
-import { botUsersTable, botOrdersTable, botReviewsTable } from "@workspace/db";
+import {
+  botUsersTable,
+  botOrdersTable,
+  botReviewsTable,
+  botBonusWithdrawalsTable,
+} from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
@@ -17,6 +22,9 @@ import {
   premiumKeyboard,
   calculatorExitKeyboard,
   calculatorModeKeyboard,
+  bonusProfileKeyboard,
+  bonusOrderKeyboard,
+  bonusWithdrawalAdminKeyboard,
 } from "./keyboards";
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 import { getCustomButtons, refreshCustomMenuButtons } from "./customButtons";
@@ -164,6 +172,32 @@ async function getPurchasedStarsTotal(userId: number): Promise<number> {
   return orders.reduce((total, order) => total + Number(order.stars ?? 0), 0);
 }
 
+async function sendStarsPaymentOptions(
+  chatId: number,
+  stars: number,
+  forWhom: string,
+  username: string,
+  amount: number,
+  bonusStarsUsed = 0,
+) {
+  setState(chatId, "select_payment", {
+    stars,
+    forWhom,
+    friendUsername: username,
+    amount,
+    bonusStarsUsed,
+  });
+  const bonusText = bonusStarsUsed > 0 ? `\n🎁 Бонусами додано: <b>+${bonusStarsUsed} ⭐️</b>` : "";
+  await bot.sendMessage(
+    chatId,
+    `⭐ <b>${stars} Stars</b>${bonusText}\n💰 До сплати: <b>${amount} грн</b>\n\nОберіть зручний спосіб оплати:`,
+    {
+      parse_mode: "HTML",
+      reply_markup: paymentKeyboard(stars, forWhom, username, await getPaymentMethods()),
+    },
+  );
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -294,6 +328,7 @@ async function handleMessage(msg: TelegramBot.Message) {
         userId: user.id,
         type: "stars",
         stars: Number(stars),
+        bonusStarsUsed: Number((state.data as any).bonusStarsUsed ?? 0),
         amount: String(amount),
         paymentMethod: String(paymentMethod),
         receiptFileId: fileId,
@@ -347,12 +382,21 @@ async function handleMessage(msg: TelegramBot.Message) {
     const { forWhom, friendUsername } = state.data as { forWhom: string; friendUsername?: string };
     const rate = parseFloat(await getSetting("starsRate"));
     const amount = starsPrice(parsed, rate);
-    setState(chatId, "select_payment", { stars: parsed, forWhom, friendUsername, amount });
-    await bot.sendMessage(
-      chatId,
-      `⭐ <b>${parsed} зірок</b> — <b>${amount} грн</b>\n\nОберіть зручний спосіб оплати:`,
-      { parse_mode: "HTML", reply_markup: paymentKeyboard(parsed, forWhom, friendUsername ?? "", await getPaymentMethods()) }
-    );
+    const user = await ensureUser(msg);
+    const balance = Math.floor(Number(user.balance));
+    if (balance > 0) {
+      setState(chatId, "choose_bonus_order", { baseStars: parsed, forWhom, friendUsername, amount });
+      await bot.sendMessage(
+        chatId,
+        `⭐ <b>${parsed} Stars</b> — <b>${amount} грн</b>\n\n🎁 У вас є <b>${balance} бонусних Stars</b>. Додати їх до цього замовлення?`,
+        {
+          parse_mode: "HTML",
+          reply_markup: bonusOrderKeyboard(parsed, forWhom, friendUsername ?? "", balance),
+        },
+      );
+    } else {
+      await sendStarsPaymentOptions(chatId, parsed, forWhom, friendUsername ?? "", amount);
+    }
     return;
   }
 
@@ -642,8 +686,11 @@ async function handleMessage(msg: TelegramBot.Message) {
     const confirmed = orders.filter((o) => o.status === "confirmed").length;
     await bot.sendMessage(
       chatId,
-      `👤 <b>Мій профіль</b>\n\n🆔 ID: ${user.telegramId}\n👤 Ім'я: ${user.firstName}\n💰 Баланс: ${user.balance} ⭐️\n📦 Замовлень: ${orders.length} (підтверджено: ${confirmed})`,
-      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+      `👤 <b>Мій профіль</b>\n\n🆔 ID: ${user.telegramId}\n👤 Ім'я: ${user.firstName}\n🎁 Бонусний баланс: <b>${user.balance} ⭐️</b>\n📦 Замовлень: ${orders.length} (підтверджено: ${confirmed})\n\n${Number(user.balance) >= 50 ? "✅ Мінімум для виведення: 50 ⭐️" : "ℹ️ Для виведення потрібно накопичити мінімум 50 ⭐️"}`,
+      {
+        parse_mode: "HTML",
+        reply_markup: Number(user.balance) > 0 ? bonusProfileKeyboard(Number(user.balance)) : undefined,
+      }
     );
     return;
   }
