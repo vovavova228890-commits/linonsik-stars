@@ -29,10 +29,13 @@ import {
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 import { getCustomButtons, refreshCustomMenuButtons } from "./customButtons";
 
-const TOKEN = process.env["BOT_TOKEN"];
-if (!TOKEN) throw new Error("BOT_TOKEN is required");
+const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
+const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
+const adminEnvName = BOT_INSTANCE === "second" ? "ADMIN_IDS_SECOND" : "ADMIN_IDS";
+const TOKEN = process.env[tokenEnvName];
+if (!TOKEN) throw new Error(`${tokenEnvName} is required for ${BOT_INSTANCE} bot`);
 
-const ADMIN_IDS = (process.env["ADMIN_IDS"] ?? "")
+const ADMIN_IDS = (process.env[adminEnvName] ?? "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
@@ -1626,4 +1629,4 @@ const shutdown = async (signal: string) => {
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
 
-logger.info("Telegram bot started with polling");
+logger.info({ botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length }, "Telegram bot started with polling");

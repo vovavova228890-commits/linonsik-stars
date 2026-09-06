@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
@@ -10,6 +10,27 @@ env = { "CI" = "true" }
 
 [workflows]
 runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Telegram Bot 2"
+
+[[workflows.workflow]]
+name = "Telegram Bot 2"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "export BOT_INSTANCE=second PORT=8081 && pnpm --filter @workspace/api-server run dev"
+waitForPort = 8081
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [agent]
 stack = "PNPM_WORKSPACE"
@@ -40,3 +61,6 @@ externalPort = 8081
 [[ports]]
 localPort = 20130
 externalPort = 80
+
+[nix]
+channel = "stable-25_05"

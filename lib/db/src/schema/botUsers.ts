@@ -1,8 +1,9 @@
 import { pgTable, text, serial, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { botTableName } from "./tableName";
 
-export const botUsersTable = pgTable("bot_users", {
+export const botUsersTable = pgTable(botTableName("bot_users"), {
   id: serial("id").primaryKey(),
   telegramId: text("telegram_id").notNull().unique(),
   username: text("username"),

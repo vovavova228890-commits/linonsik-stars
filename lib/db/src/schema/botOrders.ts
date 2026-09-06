@@ -2,8 +2,9 @@ import { pgTable, text, serial, timestamp, integer, numeric } from "drizzle-orm/
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { botUsersTable } from "./botUsers";
+import { botTableName } from "./tableName";
 
-export const botOrdersTable = pgTable("bot_orders", {
+export const botOrdersTable = pgTable(botTableName("bot_orders"), {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => botUsersTable.id),
   type: text("type").notNull(), // 'stars' | 'premium' | 'sell_stars'
