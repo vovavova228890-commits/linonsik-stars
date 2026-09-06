@@ -447,6 +447,48 @@ async function handleMessage(msg: TelegramBot.Message) {
     return;
   }
 
+  if (state.step === "bonus_withdraw_amount") {
+    const amount = parseInt(text.replace(/\s/g, ""), 10);
+    const user = await ensureUser(msg);
+    const balance = Math.floor(Number(user.balance));
+    if (!Number.isInteger(amount) || amount < 50) {
+      await bot.sendMessage(chatId, "❌ Мінімальна сума для виведення — 50 ⭐️. Введіть ціле число:");
+      return;
+    }
+    if (amount > balance) {
+      await bot.sendMessage(chatId, `❌ Недостатньо бонусів. Ваш баланс: ${balance} ⭐️`);
+      return;
+    }
+
+    const [withdrawal] = await db
+      .insert(botBonusWithdrawalsTable)
+      .values({ userId: user.id, stars: amount, status: "pending" })
+      .returning();
+    clearState(chatId);
+
+    for (const adminId of ADMIN_IDS) {
+      try {
+        await bot.sendMessage(
+          adminId,
+          `🎁 <b>Заявка на виведення бонусів #${withdrawal.id}</b>\n\n` +
+            `👤 Клієнт: ${escapeHtml([user.firstName, user.lastName].filter(Boolean).join(" "))}\n` +
+            `🆔 ID: <code>${user.telegramId}</code>\n` +
+            `⭐ Сума: <b>${amount} Stars</b>\n` +
+            `💰 Баланс після виплати: ${balance - amount} ⭐️`,
+          { parse_mode: "HTML", reply_markup: bonusWithdrawalAdminKeyboard(withdrawal.id) },
+        );
+      } catch (e) {
+        logger.warn({ e, adminId }, "Failed to notify admin about bonus withdrawal");
+      }
+    }
+    await bot.sendMessage(
+      chatId,
+      "✅ Заявку на виведення надіслано адміністратору. Очікуйте підтвердження.",
+      { reply_markup: mainMenuKeyboard() },
+    );
+    return;
+  }
+
   const customButton = (await getCustomButtons()).find((button) => button.label === text);
   if (customButton) {
     clearState(chatId);
@@ -1170,6 +1212,63 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     return;
   }
 
+  if (data === "bonus_withdraw:start") {
+    const user = await db
+      .select()
+      .from(botUsersTable)
+      .where(eq(botUsersTable.telegramId, String(chatId)))
+      .limit(1);
+    const balance = Math.floor(Number(user[0]?.balance ?? 0));
+    if (balance < 50) {
+      await bot.sendMessage(chatId, "❌ Для виведення потрібно мінімум 50 ⭐️.", {
+        reply_markup: mainMenuKeyboard(),
+      });
+      return;
+    }
+    setState(chatId, "bonus_withdraw_amount", {});
+    await bot.sendMessage(
+      chatId,
+      `🎁 Введіть кількість бонусних Stars для виведення (від 50 до ${balance}):`,
+      { reply_markup: cancelKeyboard() },
+    );
+    return;
+  }
+
+  if (data === "bonus_order:start") {
+    clearState(chatId);
+    await bot.sendMessage(chatId, "⭐ Оберіть кількість Stars для нового замовлення:", {
+      reply_markup: forWhomKeyboard(),
+    });
+    return;
+  }
+
+  if (data.startsWith("bonus_order:skip:") || data.startsWith("bonus_order:use:")) {
+    const parts = data.split(":");
+    const shouldUseBonus = parts[1] === "use";
+    const baseStars = parseInt(parts[2], 10);
+    const forWhom = parts[3] ?? "self";
+    const username = parts[4] ?? "";
+    const [user] = await db
+      .select()
+      .from(botUsersTable)
+      .where(eq(botUsersTable.telegramId, String(chatId)))
+      .limit(1);
+    if (!user || !Number.isInteger(baseStars) || baseStars <= 0) return;
+    const availableBonus = Math.floor(Number(user.balance));
+    const bonusStarsUsed = shouldUseBonus ? availableBonus : 0;
+    const rate = parseFloat(await getSetting("starsRate"));
+    const amount = starsPrice(baseStars, rate);
+    await sendStarsPaymentOptions(
+      chatId,
+      baseStars + bonusStarsUsed,
+      forWhom,
+      username,
+      amount,
+      bonusStarsUsed,
+    );
+    return;
+  }
+
   // ── buy_for:self | buy_for:friend ──────────────────────────────────────────
   if (data.startsWith("buy_for:")) {
     const forWhom = data.split(":")[1];
@@ -1204,12 +1303,25 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     const stars = parseInt(amount, 10);
     const rate = parseFloat(await getSetting("starsRate"));
     const price = starsPrice(stars, rate);
-    setState(chatId, "select_payment", { stars, forWhom, friendUsername: username, amount: price });
-    await bot.sendMessage(
-      chatId,
-      `⭐ <b>${stars} зірок</b> — <b>${price} грн</b>\n\nОберіть зручний спосіб оплати:`,
-      { parse_mode: "HTML", reply_markup: paymentKeyboard(stars, forWhom, username, await getPaymentMethods()) }
-    );
+    const [user] = await db
+      .select()
+      .from(botUsersTable)
+      .where(eq(botUsersTable.telegramId, String(chatId)))
+      .limit(1);
+    const balance = Math.floor(Number(user?.balance ?? 0));
+    if (balance > 0) {
+      setState(chatId, "choose_bonus_order", { baseStars: stars, forWhom, username, amount: price });
+      await bot.sendMessage(
+        chatId,
+        `⭐ <b>${stars} Stars</b> — <b>${price} грн</b>\n\n🎁 У вас є <b>${balance} бонусних Stars</b>. Додати їх до цього замовлення?`,
+        {
+          parse_mode: "HTML",
+          reply_markup: bonusOrderKeyboard(stars, forWhom, username, balance),
+        },
+      );
+    } else {
+      await sendStarsPaymentOptions(chatId, stars, forWhom, username, price);
+    }
     return;
   }
 
@@ -1228,6 +1340,10 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         ? Number(selectedPaymentState.data.amount)
         : NaN;
     const amount = Number.isFinite(savedAmount) ? savedAmount : starsPrice(stars, rate);
+    const bonusStarsUsed =
+      selectedPaymentState.step === "select_payment"
+        ? Number(selectedPaymentState.data.bonusStarsUsed ?? 0)
+        : 0;
 
     const cardKey =
       method === "privat" ? "privatCard" : method === "mono" ? "monoCard" : "abankCard";
@@ -1235,13 +1351,21 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       method === "privat" ? "🍎 ПриватБанк" : method === "mono" ? "🐱 МоноБанк" : "🏦 АБанк";
     const [card, recipient] = await Promise.all([getSetting(cardKey), getSetting("paymentRecipient")]);
 
-    setState(chatId, "await_receipt", { stars, forWhom, friendUsername, paymentMethod: method, amount });
+    setState(chatId, "await_receipt", {
+      stars,
+      forWhom,
+      friendUsername,
+      paymentMethod: method,
+      amount,
+      bonusStarsUsed,
+    });
 
     const forLabel = forWhom === "friend" ? ` для @${friendUsername}` : "";
     await bot.sendMessage(
       chatId,
       `💳 <b>Реквізити для оплати (${methodLabel})</b>\n\n` +
         `⭐ <b>${stars} зірок${forLabel}</b>\n` +
+        (bonusStarsUsed > 0 ? `🎁 У тому числі бонусами: <b>${bonusStarsUsed} ⭐️</b>\n` : "") +
         `💰 Сума до сплати: <b>${amount} грн</b>\n\n` +
         `💳 Номер картки: <code>${card || "не налаштовано"}</code>\n` +
         `👤 Отримувач: <b>${recipient || "не налаштовано"}</b>\n\n` +
@@ -1327,6 +1451,73 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     return;
   }
 
+  if (data.startsWith("bonus_withdraw:approve:") || data.startsWith("bonus_withdraw:reject:")) {
+    if (!isAdmin(chatId)) {
+      await bot.sendMessage(chatId, "⛔ Немає доступу.");
+      return;
+    }
+    const parts = data.split(":");
+    const action = parts[1];
+    const withdrawalId = parseInt(parts[2], 10);
+    const [withdrawal] = await db
+      .select()
+      .from(botBonusWithdrawalsTable)
+      .where(eq(botBonusWithdrawalsTable.id, withdrawalId))
+      .limit(1);
+    if (!withdrawal || withdrawal.status !== "pending") {
+      await bot.sendMessage(chatId, "ℹ️ Цю заявку вже опрацьовано або не знайдено.");
+      return;
+    }
+    const [user] = await db
+      .select()
+      .from(botUsersTable)
+      .where(eq(botUsersTable.id, withdrawal.userId))
+      .limit(1);
+    if (!user) {
+      await bot.sendMessage(chatId, "❌ Користувача не знайдено.");
+      return;
+    }
+
+    if (action === "approve") {
+      const balance = Number(user.balance);
+      if (balance < withdrawal.stars) {
+        await db
+          .update(botBonusWithdrawalsTable)
+          .set({ status: "rejected", processedAt: new Date() })
+          .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
+        await bot.sendMessage(user.telegramId, "❌ Заявку відхилено: недостатньо бонусних Stars на балансі.");
+        await bot.sendMessage(chatId, "❌ На балансі користувача недостатньо Stars.");
+        return;
+      }
+      await db
+        .update(botUsersTable)
+        .set({ balance: String(balance - withdrawal.stars) })
+        .where(eq(botUsersTable.id, user.id));
+      await db
+        .update(botBonusWithdrawalsTable)
+        .set({ status: "paid", processedAt: new Date() })
+        .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
+      await bot.sendMessage(
+        user.telegramId,
+        `✅ Заявку на виведення #${withdrawal.id} підтверджено.\n⭐ Виведено: ${withdrawal.stars} Stars`,
+        { reply_markup: mainMenuKeyboard() },
+      );
+      await bot.sendMessage(chatId, `✅ Заявку #${withdrawal.id} підтверджено.`, {
+        reply_markup: adminMenuKeyboard(),
+      });
+    } else {
+      await db
+        .update(botBonusWithdrawalsTable)
+        .set({ status: "rejected", processedAt: new Date() })
+        .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
+      await bot.sendMessage(user.telegramId, `❌ Заявку на виведення #${withdrawal.id} відхилено.`);
+      await bot.sendMessage(chatId, `❌ Заявку #${withdrawal.id} відхилено.`, {
+        reply_markup: adminMenuKeyboard(),
+      });
+    }
+    return;
+  }
+
   // ── Admin confirm / reject order ───────────────────────────────────────────
   if (data.startsWith("admin_confirm:") || data.startsWith("admin_reject:")) {
     if (!isAdmin(chatId)) {
@@ -1336,6 +1527,16 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     const orderId = parseInt(data.split(":")[1], 10);
     const isConfirm = data.startsWith("admin_confirm:");
     const newStatus = isConfirm ? "confirmed" : "rejected";
+    const [existingOrder] = await db
+      .select()
+      .from(botOrdersTable)
+      .where(eq(botOrdersTable.id, orderId))
+      .limit(1);
+    if (!existingOrder) {
+      await bot.sendMessage(chatId, "❌ Замовлення не знайдено.");
+      return;
+    }
+    const wasAlreadyConfirmed = existingOrder.status === "confirmed";
 
     const [order] = await db
       .update(botOrdersTable)
@@ -1362,13 +1563,23 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       .from(botUsersTable)
       .where(eq(botUsersTable.id, order.userId));
     if (user) {
+      if (isConfirm && !wasAlreadyConfirmed && Number(order.bonusStarsUsed ?? 0) > 0) {
+        const nextBalance = Math.max(
+          0,
+          Number(user.balance) - Number(order.bonusStarsUsed),
+        );
+        await db
+          .update(botUsersTable)
+          .set({ balance: String(nextBalance) })
+          .where(eq(botUsersTable.id, user.id));
+      }
       const userMsg = isConfirm
-        ? `✅ Ваше замовлення #${orderId} підтверджено!\n⭐ ${order.stars} зірок буде нараховано найближчим часом.`
+        ? `✅ Ваше замовлення #${orderId} підтверджено!\n⭐ ${order.stars} Stars оформлено.${Number(order.bonusStarsUsed ?? 0) > 0 ? `\n🎁 Бонусами використано: ${order.bonusStarsUsed} ⭐️` : ""}`
         : `❌ Ваше замовлення #${orderId} відхилено.\n\nЯкщо є питання — зверніться до підтримки.`;
       try {
         await bot.sendMessage(user.telegramId, userMsg, { reply_markup: mainMenuKeyboard() });
         // Ask for review after confirmed order
-        if (isConfirm) {
+        if (isConfirm && !wasAlreadyConfirmed) {
           const userId = Number(user.telegramId);
           setState(userId, "await_review_rating", { orderId });
           await bot.sendMessage(
