@@ -24,13 +24,12 @@ args = "Telegram Bot 2"
 name = "Telegram Bot 2"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "export BOT_INSTANCE=second PORT=8081 && pnpm --filter @workspace/api-server run dev"
-waitForPort = 8081
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "export BOT_INSTANCE=second PORT=8008 && pnpm --filter @workspace/api-server run dev"
 
 [agent]
 stack = "PNPM_WORKSPACE"
@@ -49,6 +48,7 @@ PAYMENT_RECIPIENT = ""
 PRIVAT_CARD = ""
 SELL_RATE = "0.45"
 STARS_RATE = "0.58"
+ADMIN_IDS_SECOND = "8037315906 и 8251972285"
 
 [[ports]]
 localPort = 8080
