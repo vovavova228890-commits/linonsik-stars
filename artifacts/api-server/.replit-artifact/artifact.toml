@@ -30,3 +30,27 @@ NODE_ENV = "production"
 
 [services.production.health.startup]
 path = "/api/healthz"
+
+[[services]]
+localPort = 8008
+name = "Telegram Bot 2"
+paths = ["/api-second"]
+
+[services.development]
+run = "export BOT_INSTANCE=second PORT=8008 && pnpm --filter @workspace/api-server run dev"
+
+[services.production]
+
+[services.production.build]
+args = ["pnpm", "--filter", "@workspace/api-server", "run", "build"]
+
+[services.production.build.env]
+NODE_ENV = "production"
+
+[services.production.run]
+args = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
+
+[services.production.run.env]
+PORT = "8008"
+NODE_ENV = "production"
+BOT_INSTANCE = "second"

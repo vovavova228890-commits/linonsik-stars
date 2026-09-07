@@ -2,34 +2,11 @@ modules = ["nodejs-24", "postgresql-16"]
 
 [deployment]
 router = "application"
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]
 env = { "CI" = "true" }
-
-[workflows]
-runButton = "Project"
-
-[[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Telegram Bot 2"
-
-[[workflows.workflow]]
-name = "Telegram Bot 2"
-author = "agent"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "export BOT_INSTANCE=second PORT=8008 && pnpm --filter @workspace/api-server run dev"
 
 [agent]
 stack = "PNPM_WORKSPACE"
@@ -48,7 +25,7 @@ PAYMENT_RECIPIENT = ""
 PRIVAT_CARD = ""
 SELL_RATE = "0.45"
 STARS_RATE = "0.58"
-ADMIN_IDS_SECOND = "8037315906 и 8251972285"
+ADMIN_IDS_SECOND = "8037315906,8251972285"
 
 [[ports]]
 localPort = 8080
