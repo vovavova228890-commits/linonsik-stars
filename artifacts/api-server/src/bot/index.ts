@@ -96,29 +96,29 @@ async function denyBlockedUser(chatId: number) {
 
 async function ensureUser(msg: TelegramBot.Message) {
   const tg = msg.from!;
-  const existing = await db
-    .select()
-    .from(botUsersTable)
-    .where(eq(botUsersTable.telegramId, String(tg.id)))
-    .limit(1);
-  if (existing.length === 0) {
-    await db.insert(botUsersTable).values({
-      telegramId: String(tg.id),
+  const telegramId = String(tg.id);
+
+  // /start and other Telegram updates can arrive concurrently. The insert
+  // must be conflict-safe instead of relying on a select-then-insert check.
+  await db
+    .insert(botUsersTable)
+    .values({
+      telegramId,
       username: tg.username ?? null,
       firstName: tg.first_name,
       lastName: tg.last_name ?? null,
-    });
+    })
+    .onConflictDoNothing({ target: botUsersTable.telegramId });
+
+  const [user] = await db
+    .select()
+    .from(botUsersTable)
+    .where(eq(botUsersTable.telegramId, telegramId))
+    .limit(1);
+  if (!user) {
+    throw new Error(`Failed to ensure Telegram user ${telegramId}`);
   }
-  return (
-    existing[0] ??
-    (
-      await db
-        .select()
-        .from(botUsersTable)
-        .where(eq(botUsersTable.telegramId, String(tg.id)))
-        .limit(1)
-    )[0]
-  );
+  return user;
 }
 
 async function hasConfirmedOrder(chatId: number): Promise<boolean> {
