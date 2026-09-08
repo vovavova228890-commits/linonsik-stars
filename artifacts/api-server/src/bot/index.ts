@@ -1,10 +1,13 @@
 import TelegramBot from "node-telegram-bot-api";
+import type { Express } from "express";
+import { createHash } from "node:crypto";
 import { db } from "@workspace/db";
 import {
   botUsersTable,
   botOrdersTable,
   botReviewsTable,
   botBonusWithdrawalsTable,
+  botConversationStatesTable,
 } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -40,13 +43,19 @@ const ADMIN_IDS = (process.env[adminEnvName] ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
-export const bot = new TelegramBot(TOKEN, {
-  polling: {
-    interval: 1000,
-    autoStart: true,
-    params: { timeout: 30 },
-  },
-});
+const USE_WEBHOOK = process.env.NODE_ENV === "production";
+export const bot = new TelegramBot(
+  TOKEN,
+  USE_WEBHOOK
+    ? {}
+    : {
+        polling: {
+          interval: 1000,
+          autoStart: true,
+          params: { timeout: 30 },
+        },
+      },
+);
 
 void refreshCustomMenuButtons().catch((e) => {
   logger.warn({ e }, "Failed to load custom menu buttons");
@@ -61,14 +70,38 @@ const userStates = new Map<number, UserState>();
 
 function setState(chatId: number, step: string, data: Record<string, unknown> = {}) {
   userStates.set(chatId, { step, data });
+  void db
+    .insert(botConversationStatesTable)
+    .values({ telegramId: chatId, step, data })
+    .onConflictDoUpdate({
+      target: botConversationStatesTable.telegramId,
+      set: { step, data, updatedAt: new Date() },
+    })
+    .catch((e) => logger.error({ e, chatId }, "Failed to persist Telegram conversation state"));
 }
 
-function getState(chatId: number): UserState {
-  return userStates.get(chatId) ?? { step: "idle", data: {} };
+async function getState(chatId: number): Promise<UserState> {
+  const cached = userStates.get(chatId);
+  if (cached) return cached;
+  const [saved] = await db
+    .select({
+      step: botConversationStatesTable.step,
+      data: botConversationStatesTable.data,
+    })
+    .from(botConversationStatesTable)
+    .where(eq(botConversationStatesTable.telegramId, chatId))
+    .limit(1);
+  const state = saved ?? { step: "idle", data: {} };
+  userStates.set(chatId, state);
+  return state;
 }
 
 function clearState(chatId: number) {
   userStates.delete(chatId);
+  void db
+    .delete(botConversationStatesTable)
+    .where(eq(botConversationStatesTable.telegramId, chatId))
+    .catch((e) => logger.error({ e, chatId }, "Failed to clear Telegram conversation state"));
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -296,7 +329,7 @@ bot.on("message", async (msg) => {
 async function handleMessage(msg: TelegramBot.Message) {
   const chatId = msg.chat.id;
   const text = msg.text ?? "";
-  const state = getState(chatId);
+  const state = await getState(chatId);
 
   // /start and /admin are handled by their dedicated handlers above.
   // Avoid sending a duplicate response for those commands.
@@ -1352,7 +1385,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     const friendUsername = parts[4] ?? "";
 
     const rate = parseFloat(await getSetting("starsRate"));
-    const selectedPaymentState = getState(chatId);
+    const selectedPaymentState = await getState(chatId);
     const productType =
       selectedPaymentState.step === "select_payment"
         ? String(selectedPaymentState.data.productType ?? "stars")
@@ -1411,7 +1444,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
   // ── Review rating selected ─────────────────────────────────────────────────
   if (data.startsWith("review_rate:")) {
     const rating = parseInt(data.split(":")[1], 10);
-    const reviewState = getState(chatId);
+    const reviewState = await getState(chatId);
     const orderId = Number(reviewState.data.orderId);
     if (
       rating < 1 ||
@@ -1660,7 +1693,7 @@ bot.on("polling_error", (err) => {
 const shutdown = async (signal: string) => {
   logger.info({ signal }, "Stopping Telegram bot gracefully");
   try {
-    await bot.stopPolling();
+    if (!USE_WEBHOOK) await bot.stopPolling();
   } catch (e) {
     logger.warn({ e }, "Telegram polling was already stopped");
   } finally {
@@ -1671,4 +1704,46 @@ const shutdown = async (signal: string) => {
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
 
-logger.info({ botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length }, "Telegram bot started with polling");
+export async function configureTelegramDelivery(app: Express) {
+  if (!USE_WEBHOOK) {
+    logger.info(
+      { botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length },
+      "Telegram bot started with polling",
+    );
+    return;
+  }
+
+  const domain = (process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .find(Boolean);
+  if (!domain) {
+    throw new Error("REPLIT_DOMAINS is required to configure Telegram webhook");
+  }
+
+  const basePath = BOT_INSTANCE === "second" ? "/api-second" : "/api";
+  const webhookSecret = createHash("sha256")
+    .update(`${TOKEN}:${BOT_INSTANCE}`)
+    .digest("hex")
+    .slice(0, 32);
+  const webhookPath = `${basePath}/telegram/webhook/${webhookSecret}`;
+  const webhookUrl = `https://${domain}${webhookPath}`;
+
+  app.post(webhookPath, (req, res) => {
+    try {
+      bot.processUpdate(req.body);
+      res.sendStatus(200);
+    } catch (e) {
+      logger.error({ e, botInstance: BOT_INSTANCE }, "Failed to process Telegram webhook update");
+      res.sendStatus(500);
+    }
+  });
+
+  await bot.setWebHook(webhookUrl, {
+    allowed_updates: ["message", "callback_query"],
+  });
+  logger.info(
+    { botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length, webhookPath },
+    "Telegram bot webhook configured",
+  );
+}

@@ -23,8 +23,11 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Start Telegram bot after server is up
-  import("./bot/index").catch((e) => {
-    logger.error({ e }, "Failed to start Telegram bot");
-  });
+  // Configure polling in development and webhook delivery in production.
+  import("./bot/index")
+    .then(({ configureTelegramDelivery }) => configureTelegramDelivery(app))
+    .catch((e) => {
+      logger.error({ e }, "Failed to start Telegram bot");
+      process.exit(1);
+    });
 });
