@@ -319,41 +319,56 @@ async function handleMessage(msg: TelegramBot.Message) {
   // ── Photo receipt ──────────────────────────────────────────────────────────
   if (msg.photo && state.step === "await_receipt") {
     const fileId = msg.photo[msg.photo.length - 1].file_id;
-    const { stars, forWhom, friendUsername, paymentMethod, amount } = state.data as Record<
+    const { stars, forWhom, friendUsername, paymentMethod, amount, productType, premiumLabel } = state.data as Record<
       string,
       string | number
     >;
+    const isPremium = productType === "premium";
+    const purchaseTime = new Intl.DateTimeFormat("uk-UA", {
+      timeZone: "Europe/Kyiv",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date());
 
     const user = await ensureUser(msg);
     const [order] = await db
       .insert(botOrdersTable)
       .values({
         userId: user.id,
-        type: "stars",
-        stars: Number(stars),
-        bonusStarsUsed: Number((state.data as any).bonusStarsUsed ?? 0),
+        type: isPremium ? "premium" : "stars",
+        stars: isPremium ? null : Number(stars),
+        bonusStarsUsed: isPremium ? 0 : Number((state.data as any).bonusStarsUsed ?? 0),
         amount: String(amount),
         paymentMethod: String(paymentMethod),
         receiptFileId: fileId,
+        adminNote: isPremium ? String(premiumLabel || "Telegram Premium") : null,
         forUsername: forWhom === "friend" ? String(friendUsername) : null,
         status: "pending",
       })
       .returning();
 
     clearState(chatId);
-    await bot.sendMessage(chatId, "✅ Чек отримано! Очікуйте підтвердження адміністратора.", {
-      reply_markup: mainMenuKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      isPremium
+        ? `🌟 <b>ПОКУПКА TELEGRAM PREMIUM</b> 🌟\n\n💎 Тариф: <b>${premiumLabel}</b>\n💰 Сума: <b>${amount} грн</b>\n🕒 Час покупки: <b>${purchaseTime}</b>\n📋 Замовлення: <b>#${order.id}</b>\n\n✅ Чек отримано!\n⏳ Очікуйте підтвердження адміністратора.`
+        : `🌟 <b>ЧЕК УСПІШНО ОТРИМАНО</b> 🌟\n\n⭐ Покупка: <b>${stars} Telegram Stars</b>\n💰 Сума: <b>${amount} грн</b>\n🕒 Час покупки: <b>${purchaseTime}</b>\n📋 Замовлення: <b>#${order.id}</b>\n\n⏳ Очікуйте підтвердження адміністратора.`,
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
+    );
 
     const payLabel = paymentMethod === "privat" ? "🍎 ПриватБанк" : "🐱 МоноБанк";
     const forLabel = forWhom === "friend" ? `другу @${friendUsername}` : "собі";
     const adminText =
-      `📦 <b>Нове замовлення #${order.id}</b>\n` +
+      `${isPremium ? "💎" : "⭐"} <b>НОВЕ ЗАМОВЛЕННЯ #${order.id}</b>\n\n` +
       `👤 Від: @${msg.from?.username ?? msg.from?.first_name} (ID: <code>${msg.from?.id}</code>)\n` +
-      `⭐ Зірок: ${stars}\n` +
+      (isPremium ? `🌟 Покупка: <b>Telegram Premium</b>\n📅 Тариф: <b>${premiumLabel}</b>\n` : `⭐ Зірок: <b>${stars}</b>\n`) +
       `💰 Сума: ${amount} грн\n` +
       `💳 Оплата: ${payLabel}\n` +
-      `🎯 Для: ${forLabel}`;
+      `🎯 Для: ${forLabel}\n` +
+      `🕒 Час: ${purchaseTime}`;
 
     for (const adminId of ADMIN_IDS) {
       try {
@@ -1338,6 +1353,14 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
 
     const rate = parseFloat(await getSetting("starsRate"));
     const selectedPaymentState = getState(chatId);
+    const productType =
+      selectedPaymentState.step === "select_payment"
+        ? String(selectedPaymentState.data.productType ?? "stars")
+        : "stars";
+    const premiumLabel =
+      selectedPaymentState.step === "select_payment"
+        ? String(selectedPaymentState.data.premiumLabel ?? "")
+        : "";
     const savedAmount =
       selectedPaymentState.step === "select_payment"
         ? Number(selectedPaymentState.data.amount)
@@ -1361,13 +1384,20 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       paymentMethod: method,
       amount,
       bonusStarsUsed,
+      productType,
+      premiumLabel,
     });
 
     const forLabel = forWhom === "friend" ? ` для @${friendUsername}` : "";
+    const purchaseLabel =
+      productType === "premium"
+        ? `💎 <b>Telegram Premium — ${premiumLabel}</b>`
+        : `⭐ <b>${stars} зірок${forLabel}</b>`;
     await bot.sendMessage(
       chatId,
-      `💳 <b>Реквізити для оплати (${methodLabel})</b>\n\n` +
-        `⭐ <b>${stars} зірок${forLabel}</b>\n` +
+      `✨ <b>ОПЛАТА ЗАМОВЛЕННЯ</b> ✨\n\n` +
+        `${purchaseLabel}\n` +
+        `🏦 Банк: <b>${methodLabel}</b>\n` +
         (bonusStarsUsed > 0 ? `🎁 У тому числі бонусами: <b>${bonusStarsUsed} ⭐️</b>\n` : "") +
         `💰 Сума до сплати: <b>${amount} грн</b>\n\n` +
         `💳 Номер картки: <code>${card || "не налаштовано"}</code>\n` +
@@ -1434,10 +1464,12 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       forWhom: "self",
       friendUsername: "",
       amount: priceUah,
+      productType: "premium",
+      premiumLabel: label,
     });
     await bot.sendMessage(
       chatId,
-      `💎 <b>Telegram Premium — ${label}</b>\n\n💰 Вартість: <b>${priceUah} грн</b> (~${starsNeeded} Stars)\n\nОберіть спосіб оплати:`,
+      `🌟 <b>TELEGRAM PREMIUM</b> 🌟\n\n💎 Тариф: <b>${label}</b>\n💰 Вартість: <b>${priceUah} грн</b>\n⚡ Швидке та безпечне оформлення\n\n🏦 Оберіть спосіб оплати:`,
       { parse_mode: "HTML", reply_markup: paymentKeyboard(starsNeeded, "self", "", await getPaymentMethods()) }
     );
     return;
@@ -1576,11 +1608,21 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
           .set({ balance: String(nextBalance) })
           .where(eq(botUsersTable.id, user.id));
       }
+      const confirmedAt = new Intl.DateTimeFormat("uk-UA", {
+        timeZone: "Europe/Kyiv",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date());
       const userMsg = isConfirm
-        ? `✅ Ваше замовлення #${orderId} підтверджено!\n⭐ ${order.stars} Stars оформлено.${Number(order.bonusStarsUsed ?? 0) > 0 ? `\n🎁 Бонусами використано: ${order.bonusStarsUsed} ⭐️` : ""}`
+        ? order.type === "premium"
+          ? `🎉 <b>ПОКУПКУ TELEGRAM PREMIUM ПІДТВЕРДЖЕНО!</b>\n\n💎 Тариф: <b>${order.adminNote || "Telegram Premium"}</b>\n💰 Сума: <b>${order.amount} грн</b>\n🕒 Час підтвердження: <b>${confirmedAt}</b>\n📋 Замовлення: <b>#${orderId}</b>\n\n✨ Дякуємо за покупку!`
+          : `🎉 <b>ЗАМОВЛЕННЯ ПІДТВЕРДЖЕНО!</b>\n\n⭐ Оформлено: <b>${order.stars} Stars</b>\n🕒 Час: <b>${confirmedAt}</b>\n📋 Замовлення: <b>#${orderId}</b>${Number(order.bonusStarsUsed ?? 0) > 0 ? `\n🎁 Бонусами використано: <b>${order.bonusStarsUsed} ⭐️</b>` : ""}`
         : `❌ Ваше замовлення #${orderId} відхилено.\n\nЯкщо є питання — зверніться до підтримки.`;
       try {
-        await bot.sendMessage(user.telegramId, userMsg, { reply_markup: mainMenuKeyboard() });
+        await bot.sendMessage(user.telegramId, userMsg, { parse_mode: "HTML", reply_markup: mainMenuKeyboard() });
         // Ask for review after confirmed order
         if (isConfirm && !wasAlreadyConfirmed) {
           const userId = Number(user.telegramId);
