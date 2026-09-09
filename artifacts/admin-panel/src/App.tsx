@@ -8,6 +8,7 @@ import Orders from '@/pages/Orders';
 import Users from '@/pages/Users';
 import Settings from '@/pages/Settings';
 import Broadcast from '@/pages/Broadcast';
+import Reviews from '@/pages/Reviews';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
@@ -21,6 +22,7 @@ function Router() {
         <Route path="/users" component={Users} />
         <Route path="/settings" component={Settings} />
         <Route path="/broadcast" component={Broadcast} />
+        <Route path="/reviews" component={Reviews} />
         <Route component={NotFound} />
       </Switch>
     </Shell>

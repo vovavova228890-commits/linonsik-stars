@@ -26,6 +26,7 @@ PRIVAT_CARD = ""
 SELL_RATE = "0.45"
 STARS_RATE = "0.58"
 ADMIN_IDS_SECOND = "8251972285,8037315906"
+ADMIN_MINI_APP_URL = "https://payment-bot-vovavova228890.replit.app/admin/"
 
 [[ports]]
 localPort = 8008

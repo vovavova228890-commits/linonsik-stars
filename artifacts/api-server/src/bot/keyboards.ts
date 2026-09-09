@@ -1,4 +1,5 @@
 import TelegramBot from "node-telegram-bot-api";
+import { createAdminAccessToken } from "../lib/adminAccess";
 
 let customMenuButtonLabels: string[] = [];
 
@@ -75,7 +76,24 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
   ],
 });
 
-export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
+export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMarkup => ({
+  ...(() => {
+    const configuredMiniAppUrl = process.env.ADMIN_MINI_APP_URL?.trim();
+    const domain = (process.env.REPLIT_DOMAINS ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .find(Boolean);
+    const baseMiniAppUrl = configuredMiniAppUrl || (domain ? `https://${domain}/admin/` : "");
+    const miniAppUrl = adminId && baseMiniAppUrl
+      ? `${baseMiniAppUrl}${baseMiniAppUrl.includes("?") ? "&" : "?"}access=${encodeURIComponent(createAdminAccessToken(adminId))}`
+      : "";
+    const miniAppRow = miniAppUrl
+      ? [[{
+          text: "🚀 Відкрити Admin Mini App",
+          web_app: { url: miniAppUrl },
+        }]]
+      : [];
+    return {
   keyboard: [
     [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
     [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
@@ -85,10 +103,13 @@ export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
     [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
     [{ text: "🏠 Головне меню" }],
+    ...miniAppRow,
   ],
   resize_keyboard: true,
   is_persistent: true,
   input_field_placeholder: "Оберіть дію адміністратора 🛡",
+    };
+  })(),
 });
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
@@ -162,6 +183,15 @@ export const starsRatingKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
     [
       { text: "⭐⭐⭐⭐ 4", callback_data: "review_rate:4" },
       { text: "⭐⭐⭐⭐⭐ 5", callback_data: "review_rate:5" },
+    ],
+  ],
+});
+
+export const reviewModerationKeyboard = (reviewId: number): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [
+      { text: "✅ Опублікувати", callback_data: `review_approve:${reviewId}` },
+      { text: "❌ Відхилити", callback_data: `review_reject:${reviewId}` },
     ],
   ],
 });

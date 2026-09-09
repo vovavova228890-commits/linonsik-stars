@@ -55,6 +55,41 @@ export interface OrdersResponse {
   limit: number;
 }
 
+export interface Review {
+  id: number;
+  orderId: number;
+  userId: number;
+  telegramId?: string;
+  /** @nullable */
+  username?: string | null;
+  firstName?: string;
+  rating: number;
+  comment: string;
+  /** @nullable */
+  photoFileId?: string | null;
+  status: string;
+  bonusStars: number;
+  createdAt: string;
+}
+
+export type ReviewUpdateAction = typeof ReviewUpdateAction[keyof typeof ReviewUpdateAction];
+
+
+export const ReviewUpdateAction = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface ReviewUpdate {
+  comment?: string;
+  action?: ReviewUpdateAction;
+}
+
+export interface ModerationResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface BotUser {
   id: number;
   telegramId: string;

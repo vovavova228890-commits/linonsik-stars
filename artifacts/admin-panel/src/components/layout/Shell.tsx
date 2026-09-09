@@ -1,11 +1,12 @@
 import { Link, useLocation } from "wouter"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, ShoppingCart, Users, Settings, Radio } from "lucide-react"
+import { LayoutDashboard, MessageSquareText, ShoppingCart, Users, Settings, Radio } from "lucide-react"
 
 const navItems = [
   { href: "/", label: "Дашборд", icon: LayoutDashboard },
   { href: "/orders", label: "Замовлення", icon: ShoppingCart },
   { href: "/users", label: "Користувачі", icon: Users },
+  { href: "/reviews", label: "Відгуки", icon: MessageSquareText },
   { href: "/settings", label: "Налаштування", icon: Settings },
   { href: "/broadcast", label: "Розсилка", icon: Radio },
 ]
@@ -15,16 +16,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-[100dvh] w-full flex-col md:flex-row bg-background text-foreground">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-border bg-card">
-        <div className="flex h-14 items-center px-6 border-b border-border">
-          <div className="flex items-center gap-2 font-mono font-bold tracking-tight text-lg">
-            <span className="text-primary text-xl">⭐</span>
-            <span>LinonsikStars</span>
+      {/* Sidebar for Desktop */}
+      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border/50 bg-card/80 backdrop-blur-xl">
+        <div className="flex h-16 items-center px-6 border-b border-border/50">
+          <div className="flex items-center gap-2 font-sans font-extrabold tracking-tight text-xl text-primary">
+            Linonsik Admin
           </div>
         </div>
-        <nav className="flex-1 overflow-auto py-4">
-          <ul className="flex flex-col gap-1 px-3">
+        <nav className="flex-1 overflow-auto py-6 px-4">
+          <ul className="flex flex-col gap-2">
             {navItems.map((item) => {
               const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href))
               return (
@@ -32,11 +32,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <Link 
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                      isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200",
+                      isActive 
+                        ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.02]" 
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     )}
                   >
-                    <item.icon className="h-4 w-4" />
+                    <item.icon className="h-5 w-5" />
                     {item.label}
                   </Link>
                 </li>
@@ -44,21 +46,52 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </ul>
         </nav>
-        <div className="p-4 border-t border-border mt-auto">
-          <div className="text-xs text-muted-foreground text-center font-mono">
-            v1.0.0
+        <div className="p-6 border-t border-border/50 mt-auto">
+          <div className="text-xs text-muted-foreground/60 text-center font-mono font-medium tracking-wider uppercase">
+            Control Room v2.0
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">
-        <div className="flex-1 overflow-auto p-4 md:p-8">
-          <div className="mx-auto max-w-6xl w-full">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background relative pb-20 md:pb-0">
+        <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-soft-light bg-[radial-gradient(circle_at_top_right,var(--color-primary),transparent_30%),radial-gradient(circle_at_bottom_left,var(--color-secondary),transparent_30%)]" />
+        <div className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 relative z-10">
+          <div className="mx-auto max-w-5xl w-full animate-slide-up">
             {children}
           </div>
         </div>
       </main>
+
+      {/* Bottom Navigation for Mobile */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-card/90 backdrop-blur-xl border-t border-border/50 pb-safe shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.05)]">
+        {navItems.map((item) => {
+          const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href))
+          return (
+            <Link 
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center w-full py-3 px-1 gap-1 transition-all duration-200",
+                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <div className={cn(
+                "p-1.5 rounded-full transition-all duration-300",
+                isActive ? "bg-primary/15 scale-110" : ""
+              )}>
+                <item.icon className={cn("h-5 w-5", isActive ? "stroke-[2.5]" : "stroke-2")} />
+              </div>
+              <span className={cn(
+                "text-[10px] font-semibold tracking-wide transition-all",
+                isActive ? "opacity-100" : "opacity-70"
+              )}>
+                {item.label}
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
     </div>
   )
 }

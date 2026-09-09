@@ -291,6 +291,46 @@ paths:
         "404":
           description: Not found
 
+  /admin/reviews:
+    get:
+      operationId: listReviews
+      tags: [admin]
+      summary: List reviews awaiting or completed moderation
+      responses:
+        "200":
+          description: Reviews list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+
+  /admin/reviews/{id}:
+    patch:
+      operationId: updateReview
+      tags: [admin]
+      summary: Edit, approve, or reject a review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewUpdate"
+      responses:
+        "200":
+          description: Moderation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationResult"
+
 components:
   schemas:
     HealthStatus:
@@ -375,6 +415,38 @@ components:
           type: integer
         limit:
           type: integer
+
+    Review:
+      type: object
+      required: [id, orderId, userId, rating, comment, status, bonusStars, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        userId: { type: integer }
+        telegramId: { type: string }
+        username: { type: ["string", "null"] }
+        firstName: { type: string }
+        rating: { type: integer }
+        comment: { type: string }
+        photoFileId: { type: ["string", "null"] }
+        status: { type: string }
+        bonusStars: { type: integer }
+        createdAt: { type: string }
+
+    ReviewUpdate:
+      type: object
+      properties:
+        comment: { type: string }
+        action:
+          type: string
+          enum: [approve, reject]
+
+    ModerationResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
 
     BotUser:
       type: object

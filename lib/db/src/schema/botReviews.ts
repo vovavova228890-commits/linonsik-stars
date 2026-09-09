@@ -13,7 +13,10 @@ export const botReviewsTable = pgTable(
     userId: integer("user_id").notNull().references(() => botUsersTable.id),
     rating: integer("rating").notNull(),
     comment: text("comment").notNull(),
-    bonusStars: integer("bonus_stars").notNull().default(1),
+    photoFileId: text("photo_file_id"),
+    status: text("status").notNull().default("pending"),
+    bonusStars: integer("bonus_stars").notNull().default(0),
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({

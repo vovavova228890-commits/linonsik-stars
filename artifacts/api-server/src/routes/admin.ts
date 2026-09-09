@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { botUsersTable, botOrdersTable, botCustomButtonsTable } from "@workspace/db";
-import { eq, desc, ilike, or, count, sum, sql, asc } from "drizzle-orm";
+import { botUsersTable, botOrdersTable, botCustomButtonsTable, botReviewsTable } from "@workspace/db";
+import { and, eq, desc, ilike, or, count, sum, sql, asc } from "drizzle-orm";
 import {
   CreateCustomButtonBody,
   UpdateCustomButtonParams,
@@ -11,8 +11,23 @@ import {
 import { getAllSettings, setSetting } from "../bot/settings";
 import { logger } from "../lib/logger";
 import { refreshCustomMenuButtons } from "../bot/customButtons";
+import { verifyAdminAccessToken } from "../lib/adminAccess";
 
 const router = Router();
+
+router.use((req, res, next) => {
+  if (process.env.NODE_ENV !== "production") {
+    next();
+    return;
+  }
+  const authorization = req.header("authorization");
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!verifyAdminAccessToken(token)) {
+    res.status(401).json({ error: "Admin access required" });
+    return;
+  }
+  next();
+});
 
 // GET /api/admin/stats
 router.get("/stats", async (req, res): Promise<void> => {
@@ -336,6 +351,52 @@ router.post("/broadcast", async (req, res): Promise<void> => {
     logger.error({ e }, "Broadcast failed");
   }
   res.json({ sent, failed });
+});
+
+router.get("/reviews", async (_req, res): Promise<void> => {
+  const reviews = await db
+    .select({
+      id: botReviewsTable.id,
+      orderId: botReviewsTable.orderId,
+      userId: botReviewsTable.userId,
+      telegramId: botUsersTable.telegramId,
+      username: botUsersTable.username,
+      firstName: botUsersTable.firstName,
+      rating: botReviewsTable.rating,
+      comment: botReviewsTable.comment,
+      photoFileId: botReviewsTable.photoFileId,
+      status: botReviewsTable.status,
+      bonusStars: botReviewsTable.bonusStars,
+      createdAt: botReviewsTable.createdAt,
+    })
+    .from(botReviewsTable)
+    .innerJoin(botUsersTable, eq(botReviewsTable.userId, botUsersTable.id))
+    .orderBy(desc(botReviewsTable.createdAt));
+  res.json(reviews.map((review) => ({ ...review, createdAt: review.createdAt.toISOString() })));
+});
+
+router.patch("/reviews/:id", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params["id"]) ? req.params["id"][0] : req.params["id"];
+  const id = parseInt(raw, 10);
+  const body = req.body as { comment?: string; action?: "approve" | "reject" };
+  if (body.comment !== undefined) {
+    const comment = body.comment.trim();
+    if (!comment) {
+      res.status(400).json({ ok: false, message: "Коментар не може бути порожнім." });
+      return;
+    }
+    await db
+      .update(botReviewsTable)
+      .set({ comment })
+      .where(and(eq(botReviewsTable.id, id), eq(botReviewsTable.status, "pending")));
+  }
+  if (body.action) {
+    const { moderateReview } = await import("../bot/index");
+    const result = await moderateReview(id, body.action);
+    res.status(result.ok ? 200 : 400).json(result);
+    return;
+  }
+  res.json({ ok: true, message: "Відгук оновлено." });
 });
 
 // GET /api/admin/receipt/:orderId

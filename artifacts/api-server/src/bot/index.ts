@@ -22,6 +22,7 @@ import {
   supportReplyKeyboard,
   reviewsKeyboard,
   starsRatingKeyboard,
+  reviewModerationKeyboard,
   premiumKeyboard,
   calculatorExitKeyboard,
   calculatorModeKeyboard,
@@ -208,6 +209,100 @@ async function getPurchasedStarsTotal(userId: number): Promise<number> {
   return orders.reduce((total, order) => total + Number(order.stars ?? 0), 0);
 }
 
+export async function moderateReview(
+  reviewId: number,
+  action: "approve" | "reject",
+): Promise<{ ok: boolean; message: string }> {
+  const [review] = await db
+    .select()
+    .from(botReviewsTable)
+    .where(eq(botReviewsTable.id, reviewId))
+    .limit(1);
+  if (!review) return { ok: false, message: "Відгук не знайдено." };
+  if (review.status !== "pending") {
+    return { ok: false, message: "Цей відгук уже оброблено." };
+  }
+
+  const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.id, review.userId)).limit(1);
+  const [order] = await db.select().from(botOrdersTable).where(eq(botOrdersTable.id, review.orderId)).limit(1);
+  if (!user || !order) return { ok: false, message: "Дані клієнта або замовлення не знайдено." };
+
+  if (action === "reject") {
+    const [rejected] = await db
+      .update(botReviewsTable)
+      .set({ status: "rejected", moderatedAt: new Date() })
+      .where(and(eq(botReviewsTable.id, reviewId), eq(botReviewsTable.status, "pending")))
+      .returning();
+    if (!rejected) return { ok: false, message: "Цей відгук уже оброблено." };
+    try {
+      await bot.sendMessage(
+        user.telegramId,
+        `❌ Відгук за замовлення #${order.id} не пройшов перевірку. Ви можете звернутися до підтримки.`,
+        { reply_markup: mainMenuKeyboard() },
+      );
+    } catch {}
+    return { ok: true, message: "Відгук відхилено." };
+  }
+
+  const [claimed] = await db
+    .update(botReviewsTable)
+    .set({ status: "publishing", moderatedAt: new Date() })
+    .where(and(eq(botReviewsTable.id, reviewId), eq(botReviewsTable.status, "pending")))
+    .returning();
+  if (!claimed) return { ok: false, message: "Цей відгук уже оброблено." };
+
+  const channelId = await getSetting("reviewChannelId");
+  if (!channelId) {
+    await db.update(botReviewsTable).set({ status: "pending", moderatedAt: null }).where(eq(botReviewsTable.id, reviewId));
+    return { ok: false, message: "Канал відгуків не налаштовано." };
+  }
+
+  const totalPurchasedStars = await getPurchasedStarsTotal(user.id);
+  const reviewDate = review.createdAt.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" });
+  const clientName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  const publicText =
+    `╭📊 <b>Замовлення #${order.id}</b>\n` +
+    `├🆔 Клієнт: ${escapeHtml(clientName)}\n` +
+    `├📝 Коментар: ${escapeHtml(review.comment)}\n` +
+    `├📅 Дата: ${reviewDate}\n` +
+    `├🌟 Оцінка: ${"⭐️".repeat(review.rating)}\n` +
+    `├🛒 Куплено: ${Number(order.stars ?? 0)} ⭐️\n` +
+    `╰📚 Всього куплено: ${totalPurchasedStars} ⭐️`;
+
+  try {
+    if (review.photoFileId) {
+      await bot.sendPhoto(channelId, review.photoFileId, { caption: publicText, parse_mode: "HTML" });
+    } else {
+      await bot.sendMessage(channelId, publicText, { parse_mode: "HTML" });
+    }
+  } catch (e) {
+    await db.update(botReviewsTable).set({ status: "pending", moderatedAt: null }).where(eq(botReviewsTable.id, reviewId));
+    logger.warn({ e, reviewId }, "Failed to publish moderated review");
+    return { ok: false, message: "Не вдалося опублікувати відгук у каналі." };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(botReviewsTable)
+      .set({ status: "approved", bonusStars: 1, moderatedAt: new Date() })
+      .where(eq(botReviewsTable.id, reviewId));
+    await tx
+      .update(botUsersTable)
+      .set({ balance: String(Number(user.balance) + 1) })
+      .where(eq(botUsersTable.id, user.id));
+  });
+
+  const totalBonusStars = await getReviewBonusTotal(user.id);
+  try {
+    await bot.sendMessage(
+      user.telegramId,
+      `✅ <b>Ваш відгук опубліковано!</b>\n\n🎁 Нараховано <b>+1 ⭐️</b>.\n📊 Всього бонусів за відгуки: <b>${totalBonusStars} ⭐️</b>`,
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
+    );
+  } catch {}
+  return { ok: true, message: "Відгук опубліковано, бонус нараховано." };
+}
+
 async function sendStarsPaymentOptions(
   chatId: number,
   stars: number,
@@ -294,7 +389,7 @@ bot.onText(/\/start/, async (msg) => {
     const name = msg.from?.first_name ?? "Друже";
     await bot.sendMessage(
       chatId,
-      `✨ <b>ВІТАЄМО У STAR MARKET</b> ✨\n\n👋 Привіт, ${name}!\n\n⭐ <b>Telegram Stars</b> — для подарунків і реакцій\n💎 <b>Telegram Premium</b> — швидке оформлення\n\n🔐 Безпечна оплата • 📦 Перевірка чека • ⚡ Підтримка\n\n👇 Оберіть потрібну послугу:`,
+      `✨ <b>ВІТАЄМО У STAR MARKET</b> ✨\n\n🟢 <b>БОТ ОНЛАЙН • ПРАЦЮЄ 24/7</b>\n\n👋 Привіт, ${name}!\n🆔 Ваш ID: <code>${chatId}</code>\n\n⭐ <b>Telegram Stars</b> — для подарунків і реакцій\n💎 <b>Telegram Premium</b> — швидке оформлення\n\n🔐 Безпечна оплата • 📦 Перевірка чека • ⚡ Підтримка\n\n👇 Оберіть потрібну послугу:`,
       { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
     );
   } catch (e) {
@@ -316,7 +411,7 @@ bot.onText(/\/admin/, async (msg) => {
   clearState(chatId);
   await bot.sendMessage(chatId, "🛡 <b>АДМІН-ПАНЕЛЬ</b>\n\nОберіть потрібний розділ нижче:", {
     parse_mode: "HTML",
-    reply_markup: adminMenuKeyboard(),
+    reply_markup: adminMenuKeyboard(chatId),
   });
 });
 
@@ -581,6 +676,16 @@ async function handleMessage(msg: TelegramBot.Message) {
 
   // ── Review text ────────────────────────────────────────────────────────────
   if (state.step === "await_review_text") {
+    const reviewComment = (msg.caption ?? text).trim();
+    const reviewPhotoFileId = msg.photo?.[msg.photo.length - 1]?.file_id ?? null;
+    if (!reviewComment) {
+      await bot.sendMessage(
+        chatId,
+        "📝 Додайте коментар до відгуку. Можна надіслати текст або фото з підписом.",
+        { reply_markup: cancelKeyboard() },
+      );
+      return;
+    }
     if (!(await hasConfirmedOrder(chatId))) {
       clearState(chatId);
       await bot.sendMessage(chatId, "❌ Відгук доступний після підтвердженої покупки.", {
@@ -620,8 +725,10 @@ async function handleMessage(msg: TelegramBot.Message) {
         orderId: reviewContext.order.id,
         userId: reviewContext.user.id,
         rating,
-        comment: text,
-        bonusStars: 1,
+        comment: reviewComment,
+        photoFileId: reviewPhotoFileId,
+        status: "pending",
+        bonusStars: 0,
       })
       .onConflictDoNothing({ target: botReviewsTable.orderId })
       .returning();
@@ -633,12 +740,6 @@ async function handleMessage(msg: TelegramBot.Message) {
       return;
     }
 
-    const newBalance = Number(reviewContext.user.balance) + savedReview.bonusStars;
-    await db
-      .update(botUsersTable)
-      .set({ balance: String(newBalance) })
-      .where(eq(botUsersTable.id, reviewContext.user.id));
-    const totalBonusStars = await getReviewBonusTotal(reviewContext.user.id);
     const totalPurchasedStars = await getPurchasedStarsTotal(reviewContext.user.id);
     const currentOrderStars = Number(reviewContext.order.stars ?? 0);
 
@@ -647,54 +748,43 @@ async function handleMessage(msg: TelegramBot.Message) {
       .filter(Boolean)
       .join(" ");
     const ratingStars = "⭐️".repeat(rating);
-    const channelId = await getSetting("reviewChannelId");
     const reviewDate = new Date().toLocaleDateString("uk-UA", {
       timeZone: "Europe/Kyiv",
     });
     const reviewText =
+      `🆕 <b>НОВИЙ ВІДГУК НА ПЕРЕВІРКУ #${savedReview.id}</b>\n\n` +
       `╭📊 <b>Замовлення #${reviewContext.order.id}</b>\n` +
       `├🆔 Клієнт: ${escapeHtml(clientName || from.first_name)}\n` +
-      `├📝 Коментар: ${escapeHtml(text)}\n` +
+      `├📝 Коментар: ${escapeHtml(reviewComment)}\n` +
       `├📅 Дата: ${reviewDate}\n` +
       `├🌟 Оцінка: ${ratingStars}\n` +
       `├🛒 Куплено: ${currentOrderStars} ⭐️\n` +
       `╰📚 Всього куплено: ${totalPurchasedStars} ⭐️`;
 
-    let posted = false;
-    if (channelId) {
+    for (const adminId of ADMIN_IDS) {
       try {
-        await bot.sendMessage(channelId, reviewText, { parse_mode: "HTML" });
-        posted = true;
+        if (reviewPhotoFileId) {
+          await bot.sendPhoto(adminId, reviewPhotoFileId, {
+            caption: reviewText,
+            parse_mode: "HTML",
+            reply_markup: reviewModerationKeyboard(savedReview.id),
+          });
+        } else {
+          await bot.sendMessage(adminId, reviewText, {
+            parse_mode: "HTML",
+            reply_markup: reviewModerationKeyboard(savedReview.id),
+          });
+        }
       } catch (e) {
-        logger.warn({ e }, "Failed to post review to channel");
+        logger.warn({ e, adminId }, "Failed to send review for moderation");
       }
     }
 
-    const link = await getSetting("reviewLink");
-    const reviewLinkDerived = link || channelLink(channelId);
-
-    if (posted && reviewLinkDerived) {
-      await bot.sendMessage(
-        chatId,
-        `✅ Дякуємо за ваш відгук! Він опублікований у каналі.\n\n🎁 Вам нараховано <b>+1 ⭐️</b> бонусу.\n📊 Всього за відгуки: <b>${totalBonusStars} ⭐️</b>`,
-        {
-          parse_mode: "HTML",
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: "💬 Переглянути відгуки", url: reviewLinkDerived }],
-            ],
-          },
-        }
-      );
-    } else {
-      await bot.sendMessage(
-        chatId,
-        posted
-          ? `✅ Дякуємо за ваш відгук! Він опублікований у каналі.\n\n🎁 Вам нараховано <b>+1 ⭐️</b> бонусу.\n📊 Всього за відгуки: <b>${totalBonusStars} ⭐️</b>`
-          : `✅ Відгук збережено.\n\n🎁 Вам нараховано <b>+1 ⭐️</b> бонусу.\n📊 Всього за відгуки: <b>${totalBonusStars} ⭐️</b>`,
-        { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
-      );
-    }
+    await bot.sendMessage(
+      chatId,
+      "✅ <b>Відгук надіслано на перевірку!</b>\n\nПісля схвалення адміністратора він з’явиться в каналі, а вам буде нараховано <b>+1 ⭐️</b>.",
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
+    );
     return;
   }
 
@@ -782,7 +872,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     const confirmed = orders.filter((o) => o.status === "confirmed").length;
     await bot.sendMessage(
       chatId,
-      `👤 <b>Мій профіль</b>\n\n🆔 ID: ${user.telegramId}\n👤 Ім'я: ${user.firstName}\n🎁 Бонусний баланс: <b>${user.balance} ⭐️</b>\n📦 Замовлень: ${orders.length} (підтверджено: ${confirmed})\n\n${Number(user.balance) >= 50 ? "✅ Мінімум для виведення: 50 ⭐️" : "ℹ️ Для виведення потрібно накопичити мінімум 50 ⭐️"}`,
+      `🌟 <b>ВАШ ПРОФІЛЬ</b>\n\n🟢 Статус бота: <b>онлайн 24/7</b>\n🆔 Telegram ID: <code>${user.telegramId}</code>\n👤 Ім'я: <b>${user.firstName}</b>\n🎁 Бонусний баланс: <b>${user.balance} ⭐️</b>\n📦 Замовлень: <b>${orders.length}</b>\n✅ Підтверджено: <b>${confirmed}</b>\n\n${Number(user.balance) >= 50 ? "🎉 Доступне виведення бонусів від 50 ⭐️" : "💫 Накопичте 50 ⭐️ для виведення бонусів"}`,
       {
         parse_mode: "HTML",
         reply_markup: Number(user.balance) > 0 ? bonusProfileKeyboard(Number(user.balance)) : undefined,
@@ -1585,6 +1675,33 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       await bot.sendMessage(chatId, `❌ Заявку #${withdrawal.id} відхилено.`, {
         reply_markup: adminMenuKeyboard(),
       });
+    }
+    return;
+  }
+
+  if (data.startsWith("review_approve:") || data.startsWith("review_reject:")) {
+    if (!isAdmin(chatId)) {
+      await bot.sendMessage(chatId, "⛔ Немає доступу.");
+      return;
+    }
+    const reviewId = parseInt(data.split(":")[1], 10);
+    const action = data.startsWith("review_approve:") ? "approve" : "reject";
+    const result = await moderateReview(reviewId, action);
+    const resultText = result.ok ? `✅ ${result.message}` : `⚠️ ${result.message}`;
+    try {
+      if (query.message && "photo" in query.message) {
+        await bot.editMessageCaption(resultText, {
+          chat_id: chatId,
+          message_id: query.message.message_id,
+        });
+      } else {
+        await bot.editMessageText(resultText, {
+          chat_id: chatId,
+          message_id: query.message?.message_id,
+        });
+      }
+    } catch {
+      await bot.sendMessage(chatId, resultText);
     }
     return;
   }

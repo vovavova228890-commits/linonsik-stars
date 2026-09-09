@@ -296,3 +296,41 @@ export const GetReceiptUrlResponse = zod.object({
 })
 
 
+/**
+ * @summary List reviews awaiting or completed moderation
+ */
+export const ListReviewsResponseItem = zod.object({
+  "id": zod.number(),
+  "orderId": zod.number(),
+  "userId": zod.number(),
+  "telegramId": zod.string().optional(),
+  "username": zod.string().nullish(),
+  "firstName": zod.string().optional(),
+  "rating": zod.number(),
+  "comment": zod.string(),
+  "photoFileId": zod.string().nullish(),
+  "status": zod.string(),
+  "bonusStars": zod.number(),
+  "createdAt": zod.string()
+})
+export const ListReviewsResponse = zod.array(ListReviewsResponseItem)
+
+
+/**
+ * @summary Edit, approve, or reject a review
+ */
+export const UpdateReviewParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateReviewBody = zod.object({
+  "comment": zod.string().optional(),
+  "action": zod.enum(['approve', 'reject']).optional()
+})
+
+export const UpdateReviewResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
