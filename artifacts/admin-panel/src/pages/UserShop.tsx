@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetPublicCatalog } from "@workspace/api-client-react";
+import { getGetPublicCatalogQueryKey, useGetPublicCatalog } from "@workspace/api-client-react";
 import { ArrowRight, Award, Crown, Gem, Gift, Medal, Rocket, ShieldCheck, Sparkles, Star, Trophy, Wallet, Zap } from "lucide-react";
 
 type TelegramBridge = {
@@ -23,7 +23,7 @@ function sendToBot(action: string, value?: number) {
 
 export default function UserShop() {
   const { data, isLoading, isError } = useGetPublicCatalog({
-    query: { refetchInterval: 30_000 },
+    query: { queryKey: getGetPublicCatalogQueryKey(), refetchInterval: 30_000 },
   });
   const [notice, setNotice] = useState("");
 

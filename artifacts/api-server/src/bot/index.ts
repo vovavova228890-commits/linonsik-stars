@@ -449,10 +449,46 @@ async function handleMessage(msg: TelegramBot.Message) {
   const chatId = msg.chat.id;
   const text = msg.text ?? "";
   const state = await getState(chatId);
+  const webAppData = (msg as TelegramBot.Message & { web_app_data?: { data?: string } }).web_app_data?.data;
 
   // /start and /admin are handled by their dedicated handlers above.
   // Avoid sending a duplicate response for those commands.
   if (/^\/(start|admin)\b/.test(text)) return;
+
+  if (webAppData) {
+    try {
+      const payload = JSON.parse(webAppData) as { action?: string; value?: number };
+      clearState(chatId);
+      if (payload.action === "buy_stars") {
+        await bot.sendMessage(chatId, "⭐ <b>Покупка Stars</b>\n\nОберіть, для кого оформлюємо покупку:", {
+          parse_mode: "HTML",
+          reply_markup: forWhomKeyboard(),
+        });
+        return;
+      }
+      if (payload.action === "buy_premium") {
+        const [p1, p3, p6, p12] = await Promise.all([
+          getSetting("premiumPrice1"), getSetting("premiumPrice3"), getSetting("premiumPrice6"), getSetting("premiumPrice12"),
+        ]);
+        await bot.sendMessage(chatId, "💎 <b>Telegram Premium</b>\n\nОберіть термін підписки:", {
+          parse_mode: "HTML",
+          reply_markup: premiumKeyboard(p1, p3, p6, p12),
+        });
+        return;
+      }
+      if (payload.action === "sell_stars") {
+        const rate = parseFloat(await getSetting("sellRate"));
+        await bot.sendMessage(chatId, `🦊 <b>Продаж Stars</b>\n\nПоточний курс: <b>${rate} грн за Star</b>.\nНапишіть адміністратору кількість Stars для продажу.`, {
+          parse_mode: "HTML",
+          reply_markup: mainMenuKeyboard(),
+        });
+        return;
+      }
+    } catch {
+      await bot.sendMessage(chatId, "Не вдалося відкрити цей раздел. Скористайтеся меню бота.", { reply_markup: mainMenuKeyboard() });
+    }
+    return;
+  }
 
   if (await isBlockedUser(chatId)) {
     await denyBlockedUser(chatId);
