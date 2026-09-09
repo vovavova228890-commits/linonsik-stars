@@ -32,6 +32,30 @@ export const GetAdminStatsResponse = zod.object({
 
 
 /**
+ * @summary Get public Stars and Premium shop catalog
+ */
+export const GetPublicCatalogResponse = zod.object({
+  "starsRate": zod.number(),
+  "sellRate": zod.number(),
+  "premium": zod.array(zod.object({
+  "months": zod.number(),
+  "price": zod.string()
+})),
+  "leaderboard": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "username": zod.string().nullish(),
+  "purchases": zod.number(),
+  "spent": zod.number(),
+  "stars": zod.number()
+})),
+  "totalCustomers": zod.number(),
+  "totalConfirmedOrders": zod.number(),
+  "totalStars": zod.number()
+})
+
+
+/**
  * @summary List all orders
  */
 export const ListOrdersQueryParams = zod.object({

@@ -19,6 +19,7 @@ import {
   orderActionsKeyboard,
   adminMenuKeyboard,
   adminMiniAppKeyboard,
+  userMiniAppKeyboard,
   cancelKeyboard,
   supportReplyKeyboard,
   reviewsKeyboard,
@@ -395,6 +396,15 @@ bot.onText(/\/start/, async (msg) => {
       `✨ <b>ВІТАЄМО У STAR MARKET</b> ✨\n\n🟢 <b>БОТ ОНЛАЙН • ПРАЦЮЄ 24/7</b>\n\n👋 Привіт, ${name}!\n🆔 Ваш ID: <code>${chatId}</code>\n\n⭐ <b>Telegram Stars</b> — для подарунків і реакцій\n💎 <b>Telegram Premium</b> — швидке оформлення\n\n🔐 Безпечна оплата • 📦 Перевірка чека • ⚡ Підтримка\n\n👇 Оберіть потрібну послугу:`,
       { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
     );
+    if (BOT_INSTANCE === "second") {
+      const userApp = userMiniAppKeyboard();
+      if (userApp) {
+        await bot.sendMessage(chatId, "✨ <b>Нова вітрина для покупців</b>\n\nЛідерборд, нагороди, актуальні ціни Stars і Premium — усе в одному екрані.", {
+          parse_mode: "HTML",
+          reply_markup: userApp,
+        });
+      }
+    }
   } catch (e) {
     logger.warn({ e, chatId }, "/start error");
   }
@@ -934,6 +944,33 @@ async function handleMessage(msg: TelegramBot.Message) {
       chatId,
       `🦊 <b>ПРОДАТИ TELEGRAM STARS</b>\n\n💰 Поточний курс викупу: <b>${rate} грн за 1 Star</b>\n🧮 100 Stars = <b>${(rate * 100).toFixed(2)} грн</b>\n⚡ Заявку перевіряє адміністратор\n🏦 Виплата надходить на узгоджену банківську картку\n\nЩоб оформити продаж, відкрийте <b>«🛎 Служба підтримки»</b> і напишіть кількість Stars.`,
       { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
+    );
+    return;
+  }
+
+  if (text === "🏆 Лідерборд покупців") {
+    const [users, orders] = await Promise.all([
+      db.select().from(botUsersTable),
+      db.select().from(botOrdersTable),
+    ]);
+    const confirmed = orders.filter((order) => order.status === "confirmed");
+    const ranking = users
+      .map((user) => {
+        const purchases = confirmed.filter((order) => order.userId === user.id);
+        const spent = purchases.reduce((sum, order) => sum + parseFloat(String(order.amount)), 0);
+        const stars = purchases.reduce((sum, order) => sum + (order.type === "stars" ? order.stars ?? 0 : 0), 0);
+        return { name: user.firstName, username: user.username, purchases: purchases.length, spent, stars };
+      })
+      .filter((item) => item.purchases > 0)
+      .sort((a, b) => b.spent - a.spent)
+      .slice(0, 10);
+    const lines = ranking.length
+      ? ranking.map((item, index) => `${index === 0 ? "👑" : `${index + 1}.`} <b>${escapeHtml(item.name)}</b>${item.username ? ` @${escapeHtml(item.username)}` : ""}\n   💳 ${item.purchases} покупок · ⭐ ${item.stars} Stars · 💰 ${item.spent.toFixed(2)} грн`).join("\n\n")
+      : "Поки що немає підтверджених покупок. Станьте першим учасником!";
+    await bot.sendMessage(
+      chatId,
+      `🏆 <b>ЛІДЕРБОРД ПОКУПЦІВ</b>\n\n🎁 Більше підтверджених покупок — вищий ранг і більше нагород.\n\n${lines}\n\n✨ Ваші бонуси та ранг доступні в розділі «👤 Мій профіль».`,
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
     );
     return;
   }

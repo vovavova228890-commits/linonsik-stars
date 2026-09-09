@@ -39,6 +39,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminStats"
 
+  /public/catalog:
+    get:
+      operationId: getPublicCatalog
+      tags: [health]
+      summary: Get public Stars and Premium shop catalog
+      responses:
+        "200":
+          description: Public shop catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCatalog"
+
   /admin/orders:
     get:
       operationId: listOrders
@@ -361,6 +374,36 @@ components:
           type: number
         blockedUsers:
           type: integer
+
+    PublicCatalog:
+      type: object
+      required: [starsRate, sellRate, premium, leaderboard, totalCustomers, totalConfirmedOrders, totalStars]
+      properties:
+        starsRate: { type: number }
+        sellRate: { type: number }
+        premium:
+          type: array
+          items:
+            type: object
+            required: [months, price]
+            properties:
+              months: { type: integer }
+              price: { type: string }
+        leaderboard:
+          type: array
+          items:
+            type: object
+            required: [id, name, purchases, spent, stars]
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              username: { type: ["string", "null"] }
+              purchases: { type: integer }
+              spent: { type: number }
+              stars: { type: integer }
+        totalCustomers: { type: integer }
+        totalConfirmedOrders: { type: integer }
+        totalStars: { type: integer }
 
     Order:
       type: object

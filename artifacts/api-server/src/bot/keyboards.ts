@@ -15,6 +15,15 @@ function adminMiniAppUrl(adminId: number): string | null {
   return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
 }
 
+function publicMiniAppUrl(): string | null {
+  const configuredMiniAppUrl = process.env.USER_MINI_APP_URL?.trim();
+  const domain = (process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .find(Boolean);
+  return configuredMiniAppUrl || (domain ? `https://${domain}/admin/shop/` : null);
+}
+
 export function setCustomMenuButtonLabels(labels: string[]) {
   customMenuButtonLabels = labels.slice(0, 12);
 }
@@ -25,6 +34,7 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "💬 Відгуки" }, { text: "📊 Калькулятор" }],
     [{ text: "👤 Мій профіль" }, { text: "🛎 Служба підтримки" }],
     [{ text: "🦊 Продати Stars" }],
+    [{ text: "🏆 Лідерборд покупців" }],
     ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
@@ -121,6 +131,11 @@ export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboar
   return url
     ? { inline_keyboard: [[{ text: "⭐ Відкрити «Зірки»", web_app: { url } }]] }
     : null;
+};
+
+export const userMiniAppKeyboard = (): TelegramBot.InlineKeyboardMarkup | null => {
+  const url = publicMiniAppUrl();
+  return url ? { inline_keyboard: [[{ text: "✨ Відкрити магазин Stars", web_app: { url } }]] } : null;
 };
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({

@@ -20,6 +20,31 @@ export interface AdminStats {
   blockedUsers: number;
 }
 
+export type PublicCatalogPremiumItem = {
+  months: number;
+  price: string;
+};
+
+export type PublicCatalogLeaderboardItem = {
+  id: number;
+  name: string;
+  /** @nullable */
+  username?: string | null;
+  purchases: number;
+  spent: number;
+  stars: number;
+};
+
+export interface PublicCatalog {
+  starsRate: number;
+  sellRate: number;
+  premium: PublicCatalogPremiumItem[];
+  leaderboard: PublicCatalogLeaderboardItem[];
+  totalCustomers: number;
+  totalConfirmedOrders: number;
+  totalStars: number;
+}
+
 export interface Order {
   id: number;
   userId: number;

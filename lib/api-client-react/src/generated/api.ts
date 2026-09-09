@@ -35,6 +35,7 @@ import type {
   Order,
   OrderUpdate,
   OrdersResponse,
+  PublicCatalog,
   ReceiptInfo,
   Review,
   ReviewUpdate,
@@ -212,6 +213,83 @@ export function useGetAdminStats<TData = Awaited<ReturnType<typeof getAdminStats
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicCatalogUrl = () => {
+
+
+
+
+  return `/api-second/public/catalog`
+}
+
+/**
+ * @summary Get public Stars and Premium shop catalog
+ */
+export const getPublicCatalog = async ( options?: RequestInit): Promise<PublicCatalog> => {
+
+  return customFetch<PublicCatalog>(getGetPublicCatalogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicCatalogQueryKey = () => {
+    return [
+    `/api-second/public/catalog`
+    ] as const;
+    }
+
+
+export const getGetPublicCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getPublicCatalog>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicCatalog>>> = ({ signal }) => getPublicCatalog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicCatalog>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPublicCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicCatalog>>>
+export type GetPublicCatalogQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get public Stars and Premium shop catalog
+ */
+
+export function useGetPublicCatalog<TData = Awaited<ReturnType<typeof getPublicCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPublicCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPublicCatalogQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -10,10 +10,14 @@ import Settings from '@/pages/Settings';
 import Broadcast from '@/pages/Broadcast';
 import Reviews from '@/pages/Reviews';
 import NotFound from '@/pages/not-found';
+import UserShop from '@/pages/UserShop';
 
 const queryClient = new QueryClient();
 
 function Router() {
+  if (window.location.pathname.endsWith("/shop") || window.location.pathname.endsWith("/shop/")) {
+    return <UserShop />;
+  }
   return (
     <Shell>
       <Switch>
