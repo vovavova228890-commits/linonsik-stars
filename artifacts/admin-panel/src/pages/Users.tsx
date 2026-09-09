@@ -50,7 +50,7 @@ export default function Users() {
 
   const { data: usersData, isLoading } = useListUsers({ 
     search: debouncedSearch || undefined,
-    limit: 50
+    limit: 5000
   });
 
   const updateUser = useUpdateUser();
@@ -99,7 +99,9 @@ export default function Users() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Клиенты</h1>
-          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Управление базой клиентов и балансами звезд.</p>
+          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">
+            Все пользователи второго бота, их покупки, ранги и активность.
+          </p>
         </div>
         <div className="w-full md:w-80 relative group">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">

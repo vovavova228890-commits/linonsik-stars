@@ -145,7 +145,7 @@ router.patch("/orders/:id", async (req, res): Promise<void> => {
 // GET /api/admin/users
 router.get("/users", async (req, res): Promise<void> => {
   const page = Math.max(1, parseInt(String(req.query["page"] ?? "1"), 10));
-  const limit = Math.min(100, parseInt(String(req.query["limit"] ?? "20"), 10));
+  const limit = Math.min(5000, parseInt(String(req.query["limit"] ?? "1000"), 10));
   const search = req.query["search"] as string | undefined;
   const offset = (page - 1) * limit;
 
