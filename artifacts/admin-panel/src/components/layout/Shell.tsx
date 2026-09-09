@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, MessageSquareText, ShoppingCart, Users, Settings, Radio } from "lucide-react"
+import { LayoutDashboard, MessageSquareText, ShoppingCart, Star, Users, Settings, Radio } from "lucide-react"
 
 const navItems = [
   { href: "/", label: "Дашборд", icon: LayoutDashboard },
@@ -18,9 +18,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-[100dvh] w-full flex-col md:flex-row bg-background text-foreground">
       {/* Sidebar for Desktop */}
       <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border/50 bg-card/80 backdrop-blur-xl">
-        <div className="flex h-16 items-center px-6 border-b border-border/50">
-          <div className="flex items-center gap-2 font-sans font-extrabold tracking-tight text-xl text-primary">
-            Admin Panel
+        <div className="flex h-20 items-center px-5 border-b border-border/50">
+          <div className="flex items-center gap-3 font-sans font-extrabold tracking-tight text-xl">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-red-500 to-red-800 text-white shadow-lg shadow-red-600/25">
+              <Star className="h-6 w-6 fill-current" />
+            </span>
+            <span>
+              <span className="block text-foreground">Зірки</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Admin</span>
+            </span>
           </div>
         </div>
         <nav className="flex-1 overflow-auto py-6 px-4">
@@ -48,7 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="p-6 border-t border-border/50 mt-auto">
           <div className="text-xs text-muted-foreground/60 text-center font-mono font-medium tracking-wider uppercase">
-            Telegram Control
+            Зірки · Admin
           </div>
         </div>
       </aside>
@@ -56,6 +62,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background relative pb-20 md:pb-0">
         <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-soft-light bg-[radial-gradient(circle_at_top_right,var(--color-primary),transparent_30%),radial-gradient(circle_at_bottom_left,var(--color-secondary),transparent_30%)]" />
+        <header className="relative z-20 flex h-16 items-center border-b border-border/60 bg-black/75 px-4 backdrop-blur-xl md:hidden">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-red-500 to-red-800 text-white shadow-lg shadow-red-600/20">
+              <Star className="h-5 w-5 fill-current" />
+            </span>
+            <div className="leading-none">
+              <div className="text-base font-extrabold tracking-tight">Зірки</div>
+              <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-primary">Admin Mini App</div>
+            </div>
+          </div>
+        </header>
         <div className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 relative z-10">
           <div className="mx-auto max-w-5xl w-full animate-slide-up">
             {children}

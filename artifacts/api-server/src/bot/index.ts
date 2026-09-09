@@ -420,7 +420,7 @@ bot.onText(/\/admin/, async (msg) => {
   if (miniAppKeyboard) {
     await bot.sendMessage(
       chatId,
-      "📱 <b>Керування через Mini App</b>\nБез реєстрації та входу Replit.",
+      "⭐ <b>Зірки · Admin</b>\n\nВідкрийте панель керування замовленнями, користувачами та відгуками.",
       { parse_mode: "HTML", reply_markup: miniAppKeyboard },
     );
   }

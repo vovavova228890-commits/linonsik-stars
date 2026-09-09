@@ -93,7 +93,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
     const miniAppUrl = adminId ? adminMiniAppUrl(adminId) : null;
     const miniAppRow = miniAppUrl
       ? [[{
-          text: "🚀 Відкрити Admin Mini App",
+          text: "⭐ Відкрити «Зірки»",
           web_app: { url: miniAppUrl },
         }]]
       : [];
@@ -119,7 +119,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
 export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboardMarkup | null => {
   const url = adminMiniAppUrl(adminId);
   return url
-    ? { inline_keyboard: [[{ text: "🚀 Відкрити Admin Mini App", web_app: { url } }]] }
+    ? { inline_keyboard: [[{ text: "⭐ Відкрити «Зірки»", web_app: { url } }]] }
     : null;
 };
 
