@@ -294,8 +294,8 @@ bot.onText(/\/start/, async (msg) => {
     const name = msg.from?.first_name ?? "Друже";
     await bot.sendMessage(
       chatId,
-      `👋 Вітаю, ${name}!\n\n🚀 Тут ти можеш швидко та безпечно придбати:\n⭐ Telegram Stars для подарунків\n💎 Telegram Premium підписку\n\n🚀 Обери потрібну категорію нижче!`,
-      { reply_markup: mainMenuKeyboard() }
+      `✨ <b>ВІТАЄМО У STAR MARKET</b> ✨\n\n👋 Привіт, ${name}!\n\n⭐ <b>Telegram Stars</b> — для подарунків і реакцій\n💎 <b>Telegram Premium</b> — швидке оформлення\n\n🔐 Безпечна оплата • 📦 Перевірка чека • ⚡ Підтримка\n\n👇 Оберіть потрібну послугу:`,
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
     );
   } catch (e) {
     logger.warn({ e, chatId }, "/start error");
@@ -314,7 +314,10 @@ bot.onText(/\/admin/, async (msg) => {
     return;
   }
   clearState(chatId);
-  await bot.sendMessage(chatId, "🛡 Адмін-панель", { reply_markup: adminMenuKeyboard() });
+  await bot.sendMessage(chatId, "🛡 <b>АДМІН-ПАНЕЛЬ</b>\n\nОберіть потрібний розділ нижче:", {
+    parse_mode: "HTML",
+    reply_markup: adminMenuKeyboard(),
+  });
 });
 
 // ─── Main message handler ─────────────────────────────────────────────────────

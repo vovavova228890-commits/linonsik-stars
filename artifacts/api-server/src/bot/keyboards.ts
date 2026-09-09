@@ -8,19 +8,22 @@ export function setCustomMenuButtonLabels(labels: string[]) {
 
 export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [
-    [{ text: "⭐ Купити Stars" }, { text: "💬 Відгуки" }, { text: "📊 Калькулятор" }],
-    [{ text: "💎 Telegram Premium" }, { text: "🛎 Служба підтримки" }, { text: "👤 Мій профіль" }],
+    [{ text: "⭐ Купити Stars" }, { text: "💎 Telegram Premium" }],
+    [{ text: "💬 Відгуки" }, { text: "📊 Калькулятор" }],
+    [{ text: "👤 Мій профіль" }, { text: "🛎 Служба підтримки" }],
     [{ text: "🦊 Продати Stars" }],
     ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
+  is_persistent: true,
+  input_field_placeholder: "Оберіть послугу нижче ✨",
 });
 
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-      { text: "🎁 Другу", callback_data: "buy_for:friend" },
-      { text: "👤 Собі", callback_data: "buy_for:self" },
+       { text: "🎁 Другу людину", callback_data: "buy_for:friend" },
+       { text: "👤 Для себе", callback_data: "buy_for:self" },
     ],
   ],
 });
@@ -33,13 +36,13 @@ export const starsAmountsKeyboard = (
   const amounts = [50, 100, 200, 500];
   const buttons = amounts.map((s) => [
     {
-      text: `⭐ ${s} зірок - ${Math.ceil(s * ratePerStar)} грн`,
+      text: `⭐ ${s} Stars  •  ${Math.ceil(s * ratePerStar)} грн`,
       callback_data: `stars:${s}:${forWhom}:${username ?? ""}`,
     },
   ]);
   buttons.push([
     {
-      text: "✨ Своя кількість (50+)",
+      text: "✨ Власна кількість (від 50)",
       callback_data: `stars:custom:${forWhom}:${username ?? ""}`,
     },
   ]);
@@ -51,8 +54,8 @@ export const paymentKeyboard = (
   forWhom: string,
   username: string = "",
   methods: Array<{ key: string; label: string }> = [
-    { key: "privat", label: "🍎 ПриватБанк" },
-    { key: "mono",   label: "🐱 МоноБанк"   },
+    { key: "privat", label: "🍎 ПриватБанк  ›" },
+    { key: "mono",   label: "🐱 МоноБанк  ›"   },
   ]
 ): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: methods.map((m) => [
@@ -66,8 +69,8 @@ export const paymentKeyboard = (
 export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-      { text: "✅ Підтвердити", callback_data: `admin_confirm:${orderId}` },
-      { text: "❌ Відхилити", callback_data: `admin_reject:${orderId}` },
+      { text: "✅ Підтвердити замовлення", callback_data: `admin_confirm:${orderId}` },
+      { text: "❌ Відхилити замовлення", callback_data: `admin_reject:${orderId}` },
     ],
   ],
 });
@@ -84,6 +87,8 @@ export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "🏠 Головне меню" }],
   ],
   resize_keyboard: true,
+  is_persistent: true,
+  input_field_placeholder: "Оберіть дію адміністратора 🛡",
 });
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
@@ -98,8 +103,8 @@ export const calculatorExitKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
 
 export const calculatorModeKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
-    [{ text: "⭐ Stars → грн", callback_data: "calc_mode:stars_to_uah" }],
-    [{ text: "💰 грн → Stars", callback_data: "calc_mode:uah_to_stars" }],
+    [{ text: "⭐ Stars  →  гривні", callback_data: "calc_mode:stars_to_uah" }],
+    [{ text: "💰 Гривні  →  Stars", callback_data: "calc_mode:uah_to_stars" }],
   ],
 });
 
@@ -121,16 +126,16 @@ export const bonusOrderKeyboard = (
   balance: number,
 ): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
-    [{ text: "➡️ Без бонусів", callback_data: `bonus_order:skip:${baseStars}:${forWhom}:${username}` }],
-    [{ text: `🎁 Додати всі бонуси (+${balance} ⭐️)`, callback_data: `bonus_order:use:${baseStars}:${forWhom}:${username}` }],
+    [{ text: "➡️ Продовжити без бонусів", callback_data: `bonus_order:skip:${baseStars}:${forWhom}:${username}` }],
+    [{ text: `🎁 Використати бонуси  +${balance} ⭐️`, callback_data: `bonus_order:use:${baseStars}:${forWhom}:${username}` }],
   ],
 });
 
 export const bonusWithdrawalAdminKeyboard = (withdrawalId: number): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-      { text: "✅ Виплатити", callback_data: `bonus_withdraw:approve:${withdrawalId}` },
-      { text: "❌ Відхилити", callback_data: `bonus_withdraw:reject:${withdrawalId}` },
+      { text: "✅ Підтвердити виплату", callback_data: `bonus_withdraw:approve:${withdrawalId}` },
+      { text: "❌ Відхилити виплату", callback_data: `bonus_withdraw:reject:${withdrawalId}` },
     ],
   ],
 });
@@ -143,7 +148,7 @@ export const supportReplyKeyboard = (fromChatId: number): TelegramBot.InlineKeyb
 
 export const reviewsKeyboard = (link: string): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
-    [{ text: "💬 Перейти до відгуків", url: link }],
+    [{ text: "💬 Відкрити всі відгуки  ›", url: link }],
   ],
 });
 
@@ -165,9 +170,9 @@ export const premiumKeyboard = (
   p1: string, p3: string, p6: string, p12: string
 ): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
-    [{ text: `💎 1 місяць — ${p1} грн`, callback_data: "premium:1" }],
-    [{ text: `💎 3 місяці — ${p3} грн`, callback_data: "premium:3" }],
-    [{ text: `💎 6 місяців — ${p6} грн`, callback_data: "premium:6" }],
-    [{ text: `💎 12 місяців — ${p12} грн`, callback_data: "premium:12" }],
+    [{ text: `💎 1 місяць  •  ${p1} грн`, callback_data: "premium:1" }],
+    [{ text: `💎 3 місяці  •  ${p3} грн`, callback_data: "premium:3" }],
+    [{ text: `💎 6 місяців  •  ${p6} грн`, callback_data: "premium:6" }],
+    [{ text: `💎 12 місяців  •  ${p12} грн`, callback_data: "premium:12" }],
   ],
 });
