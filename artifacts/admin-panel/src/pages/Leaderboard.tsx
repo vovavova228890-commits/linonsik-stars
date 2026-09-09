@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListUsersQueryKey, useListUsers, useUpdateUser } from "@workspace/api-client-react";
 import { Eye, EyeOff, Loader2, Medal, Trophy, Users } from "lucide-react";
@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/utils";
 
 export default function Leaderboard() {
   const queryClient = useQueryClient();
+  const [showHidden, setShowHidden] = useState(false);
   const { data, isLoading } = useListUsers({ limit: 5000 });
   const updateUser = useUpdateUser();
 
@@ -26,6 +27,9 @@ export default function Leaderboard() {
 
   const visibleCount = rankedUsers.filter((user) => !user.isLeaderboardHidden).length;
   const hiddenCount = rankedUsers.length - visibleCount;
+  const displayedUsers = showHidden
+    ? rankedUsers
+    : rankedUsers.filter((user) => !user.isLeaderboardHidden);
 
   const toggleVisibility = (id: number, isHidden: boolean) => {
     updateUser.mutate(
@@ -51,6 +55,17 @@ export default function Leaderboard() {
         <p className="text-muted-foreground text-sm sm:text-base max-w-2xl">
           Управляйте публичным рейтингом. Скрытие не удаляет пользователя, покупки или бонусный баланс.
         </p>
+        {hiddenCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-fit border-warning/20 text-warning hover:bg-warning/10"
+            onClick={() => setShowHidden((current) => !current)}
+          >
+            {showHidden ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+            {showHidden ? "Скрыть убранных" : `Показать убранных (${hiddenCount})`}
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -73,14 +88,14 @@ export default function Leaderboard() {
           <div className="flex items-center justify-center h-56 text-muted-foreground">
             <Loader2 className="h-7 w-7 animate-spin text-primary" />
           </div>
-        ) : rankedUsers.length === 0 ? (
+        ) : displayedUsers.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 h-56 text-muted-foreground text-center px-5">
             <Trophy className="h-10 w-10 opacity-40" />
-            <p>Подтверждённых покупок пока нет.</p>
+            <p>{hiddenCount > 0 ? "Все участники убраны из лидерборда." : "Подтверждённых покупок пока нет."}</p>
           </div>
         ) : (
           <div className="divide-y divide-white/[0.06]">
-            {rankedUsers.map((user, index) => (
+            {displayedUsers.map((user, index) => (
               <div
                 key={user.id}
                 className={`flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 ${user.isLeaderboardHidden ? "opacity-55 bg-warning/[0.03]" : ""}`}
