@@ -3,6 +3,18 @@ import { createAdminAccessToken } from "../lib/adminAccess";
 
 let customMenuButtonLabels: string[] = [];
 
+function adminMiniAppUrl(adminId: number): string | null {
+  const configuredMiniAppUrl = process.env.ADMIN_MINI_APP_URL?.trim();
+  const domain = (process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .find(Boolean);
+  const baseUrl = configuredMiniAppUrl || (domain ? `https://${domain}/admin/` : "");
+  if (!baseUrl) return null;
+  const separator = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
+}
+
 export function setCustomMenuButtonLabels(labels: string[]) {
   customMenuButtonLabels = labels.slice(0, 12);
 }
@@ -78,15 +90,7 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
 
 export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMarkup => ({
   ...(() => {
-    const configuredMiniAppUrl = process.env.ADMIN_MINI_APP_URL?.trim();
-    const domain = (process.env.REPLIT_DOMAINS ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .find(Boolean);
-    const baseMiniAppUrl = configuredMiniAppUrl || (domain ? `https://${domain}/admin/` : "");
-    const miniAppUrl = adminId && baseMiniAppUrl
-      ? `${baseMiniAppUrl}${baseMiniAppUrl.includes("?") ? "&" : "?"}access=${encodeURIComponent(createAdminAccessToken(adminId))}`
-      : "";
+    const miniAppUrl = adminId ? adminMiniAppUrl(adminId) : null;
     const miniAppRow = miniAppUrl
       ? [[{
           text: "🚀 Відкрити Admin Mini App",
@@ -111,6 +115,13 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
     };
   })(),
 });
+
+export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboardMarkup | null => {
+  const url = adminMiniAppUrl(adminId);
+  return url
+    ? { inline_keyboard: [[{ text: "🚀 Відкрити Admin Mini App", web_app: { url } }]] }
+    : null;
+};
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [[{ text: "❌ Скасувати" }]],

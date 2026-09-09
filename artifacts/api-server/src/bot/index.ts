@@ -18,6 +18,7 @@ import {
   paymentKeyboard,
   orderActionsKeyboard,
   adminMenuKeyboard,
+  adminMiniAppKeyboard,
   cancelKeyboard,
   supportReplyKeyboard,
   reviewsKeyboard,
@@ -413,8 +414,16 @@ bot.onText(/\/admin/, async (msg) => {
   clearState(chatId);
   await bot.sendMessage(chatId, "🛡 <b>АДМІН-ПАНЕЛЬ</b>\n\nОберіть потрібний розділ нижче:", {
     parse_mode: "HTML",
-    reply_markup: adminMenuKeyboard(chatId),
+    reply_markup: adminMenuKeyboard(),
   });
+  const miniAppKeyboard = adminMiniAppKeyboard(chatId);
+  if (miniAppKeyboard) {
+    await bot.sendMessage(
+      chatId,
+      "📱 <b>Керування через Mini App</b>\nБез реєстрації та входу Replit.",
+      { parse_mode: "HTML", reply_markup: miniAppKeyboard },
+    );
+  }
 });
 
 // ─── Main message handler ─────────────────────────────────────────────────────
