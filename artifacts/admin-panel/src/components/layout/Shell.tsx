@@ -25,7 +25,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
             <span>
               <span className="block text-foreground">Зірки</span>
-              <span className="block text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Admin</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Admin · Бот 2</span>
             </span>
           </div>
         </div>
@@ -54,7 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="p-6 border-t border-border/50 mt-auto">
           <div className="text-xs text-muted-foreground/60 text-center font-mono font-medium tracking-wider uppercase">
-            Зірки · Admin
+            Зірки · Бот 2
           </div>
         </div>
       </aside>
@@ -69,7 +69,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
             <div className="leading-none">
               <div className="text-base font-extrabold tracking-tight">Зірки</div>
-              <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-primary">Admin Mini App</div>
+              <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-primary">Admin · Бот 2</div>
             </div>
           </div>
         </header>

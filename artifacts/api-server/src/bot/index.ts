@@ -416,7 +416,7 @@ bot.onText(/\/admin/, async (msg) => {
     parse_mode: "HTML",
     reply_markup: adminMenuKeyboard(),
   });
-  const miniAppKeyboard = adminMiniAppKeyboard(chatId);
+  const miniAppKeyboard = BOT_INSTANCE === "second" ? adminMiniAppKeyboard(chatId) : null;
   if (miniAppKeyboard) {
     await bot.sendMessage(
       chatId,

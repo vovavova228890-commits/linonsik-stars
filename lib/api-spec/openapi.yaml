@@ -5,8 +5,8 @@ info:
   version: 0.1.0
   description: API specification for the Telegram shop admin panel
 servers:
-  - url: /api
-    description: Base API path
+  - url: /api-second
+    description: Second bot admin API path
 tags:
   - name: health
     description: Health operations
