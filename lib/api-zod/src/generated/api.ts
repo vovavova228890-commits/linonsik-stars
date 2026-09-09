@@ -109,7 +109,13 @@ export const ListUsersResponse = zod.object({
   "lastName": zod.string().nullish(),
   "balance": zod.number(),
   "isBlocked": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "totalOrders": zod.number(),
+  "confirmedOrders": zod.number(),
+  "totalSpent": zod.number(),
+  "purchasedStars": zod.number(),
+  "lastActivityAt": zod.string().nullish()
 })),
   "total": zod.number(),
   "page": zod.number(),
@@ -137,7 +143,13 @@ export const UpdateUserResponse = zod.object({
   "lastName": zod.string().nullish(),
   "balance": zod.number(),
   "isBlocked": zod.boolean(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "totalOrders": zod.number(),
+  "confirmedOrders": zod.number(),
+  "totalSpent": zod.number(),
+  "purchasedStars": zod.number(),
+  "lastActivityAt": zod.string().nullish()
 })
 
 

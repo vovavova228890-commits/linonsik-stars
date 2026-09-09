@@ -12,8 +12,33 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
-import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon } from "lucide-react";
+import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+
+type Rank = {
+  label: string;
+  icon: string;
+  className: string;
+};
+
+function getBuyerRank(confirmedOrders: number, totalSpent: number): Rank {
+  if (confirmedOrders >= 20 || totalSpent >= 10000) return { label: "VIP", icon: "👑", className: "rank-vip" };
+  if (confirmedOrders >= 10 || totalSpent >= 5000) return { label: "Платина", icon: "💎", className: "rank-platinum" };
+  if (confirmedOrders >= 5 || totalSpent >= 2000) return { label: "Золото", icon: "🥇", className: "rank-gold" };
+  if (confirmedOrders >= 2 || totalSpent >= 500) return { label: "Серебро", icon: "🥈", className: "rank-silver" };
+  if (confirmedOrders >= 1) return { label: "Покупатель", icon: "⭐", className: "rank-buyer" };
+  return { label: "Новичок", icon: "🌙", className: "rank-new" };
+}
+
+function getActivity(lastActivityAt: string | null | undefined, createdAt: string, isBlocked: boolean) {
+  if (isBlocked) return { label: "Заблокирован", className: "bg-destructive", pulse: false };
+  const last = new Date(lastActivityAt ?? createdAt).getTime();
+  const days = (Date.now() - last) / 86_400_000;
+  if (days <= 7) return { label: "Очень активен", className: "bg-emerald-400", pulse: true };
+  if (days <= 30) return { label: "Активен", className: "bg-green-500", pulse: false };
+  if (days <= 90) return { label: "Редко заходит", className: "bg-amber-400", pulse: false };
+  return { label: "Неактивен", className: "bg-slate-500", pulse: false };
+}
 
 export default function Users() {
   const [search, setSearch] = useState("");
@@ -104,37 +129,44 @@ export default function Users() {
             <p className="text-sm">По вашему запросу нет результатов.</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.06]">
-            {usersData?.users.map((user) => (
-              <div key={user.id} className={`p-4 sm:p-5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 group ${user.isBlocked ? 'bg-destructive/5' : 'hover:bg-white/[0.02]'}`}>
-                <div className="flex items-center gap-5 flex-1 min-w-0">
-                  <div className={`h-12 w-12 rounded-xl border flex items-center justify-center shrink-0 font-bold text-sm ${user.isBlocked ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-white/5 border-white/10 text-muted-foreground'}`}>
-                    {user.firstName ? user.firstName.charAt(0).toUpperCase() : "?"}
-                  </div>
-                  <div className="space-y-1.5 min-w-0 truncate">
-                    <div className="flex items-center gap-2 truncate">
-                      <span className={`font-bold text-base truncate ${user.isBlocked ? 'text-destructive/80' : 'text-white'}`}>{user.firstName} {user.lastName}</span>
-                      {user.username && <span className="text-muted-foreground font-medium text-xs truncate">@{user.username}</span>}
+          <div className="grid gap-4 p-3 sm:p-5 lg:grid-cols-2">
+            {usersData?.users.map((user) => {
+              const rank = getBuyerRank(user.confirmedOrders, user.totalSpent);
+              const activity = getActivity(user.lastActivityAt, user.createdAt, user.isBlocked);
+              return (
+              <article key={user.id} className={`customer-card p-4 sm:p-5 ${user.isBlocked ? 'opacity-70 border-destructive/20' : ''}`}>
+                <div className="flex items-start gap-4">
+                  <div className="relative shrink-0">
+                    <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary/25 to-violet-500/15 border border-primary/20 flex items-center justify-center text-xl font-black text-primary">
+                      {user.firstName?.charAt(0).toUpperCase() ?? "?"}
                     </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-3">
-                      <span className="font-mono bg-black/40 px-2 py-0.5 rounded border border-white/5 font-medium">{user.telegramId}</span>
-                      <span className="h-1 w-1 rounded-full bg-white/20" />
-                      <span className="font-mono">{formatDate(user.createdAt)}</span>
+                    <span className={`absolute -right-1 -bottom-1 h-3.5 w-3.5 rounded-full border-[3px] border-[#0d0e16] ${activity.className} ${activity.pulse ? 'animate-pulse' : ''}`} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-white truncate">{user.firstName} {user.lastName}</h3>
+                      <Badge variant="outline" className={`rank-badge ${rank.className}`}>{rank.icon} {rank.label}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1 truncate">{user.username ? `@${user.username}` : "Без username"} · ID {user.telegramId}</p>
+                    <div className="flex items-center gap-2 mt-2 text-[11px] font-semibold text-muted-foreground">
+                      <Activity className="h-3 w-3" />
+                      <span>{activity.label}</span>
+                      <span className="text-white/20">•</span>
+                      <CalendarDays className="h-3 w-3" />
+                      <span>{formatDate(user.lastActivityAt ?? user.createdAt)}</span>
                     </div>
                   </div>
                 </div>
-                
-                <div className="flex items-center justify-between sm:justify-end gap-6 sm:w-auto w-full pl-16 sm:pl-0">
-                  <div className="flex flex-col items-start sm:items-end gap-1.5">
-                    <Badge variant="outline" className={`font-mono font-bold text-xs px-2.5 py-1 ${user.balance > 0 ? 'bg-primary/10 text-primary border-primary/20' : 'bg-white/5 text-muted-foreground border-white/10'}`}>
-                      {user.balance} Звезд
-                    </Badge>
-                    {user.isBlocked ? (
-                      <span className="text-[10px] font-bold text-destructive tracking-widest uppercase">Заблокирован</span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-success/80 tracking-widest uppercase">Активен</span>
-                    )}
-                  </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
+                  <div className="customer-stat"><ShoppingBag /><strong>{user.confirmedOrders}</strong><span>покупок</span></div>
+                  <div className="customer-stat"><Wallet /><strong>{user.totalSpent.toLocaleString("ru-RU")} ₴</strong><span>потрачено</span></div>
+                  <div className="customer-stat"><Star /><strong>{user.purchasedStars.toLocaleString("ru-RU")}</strong><span>куплено ⭐</span></div>
+                  <div className="customer-stat"><Crown /><strong>{user.balance}</strong><span>бонусов</span></div>
+                </div>
+
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/[0.06]">
+                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground">В боте с {formatDate(user.createdAt)}</span>
                   <div className="flex gap-2 shrink-0">
                     <Button 
                       variant="outline" 
@@ -156,8 +188,8 @@ export default function Users() {
                     </Button>
                   </div>
                 </div>
-              </div>
-            ))}
+              </article>
+            )})}
           </div>
         )}
       </div>

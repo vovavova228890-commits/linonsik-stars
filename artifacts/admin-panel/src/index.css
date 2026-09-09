@@ -132,3 +132,32 @@
 .glass-header {
   @apply bg-background/60 backdrop-blur-2xl border-b border-white/[0.06] z-40;
 }
+
+.customer-card {
+  @apply rounded-2xl border border-white/[0.07] bg-black/20 transition-all duration-300;
+}
+.customer-card:hover {
+  @apply border-primary/20 bg-white/[0.025];
+  transform: translateY(-2px);
+}
+.customer-stat {
+  @apply flex min-w-0 flex-col gap-1 rounded-xl border border-white/[0.06] bg-white/[0.025] p-2.5;
+}
+.customer-stat svg {
+  @apply h-3.5 w-3.5 text-primary/70;
+}
+.customer-stat strong {
+  @apply truncate text-xs font-bold text-white;
+}
+.customer-stat span {
+  @apply truncate text-[9px] uppercase tracking-wider text-muted-foreground;
+}
+.rank-badge {
+  @apply border px-2 py-0.5 text-[10px] font-bold;
+}
+.rank-new { @apply border-slate-400/20 bg-slate-400/10 text-slate-300; }
+.rank-buyer { @apply border-sky-400/20 bg-sky-400/10 text-sky-300; }
+.rank-silver { @apply border-slate-200/25 bg-slate-200/10 text-slate-100; }
+.rank-gold { @apply border-primary/30 bg-primary/10 text-primary; }
+.rank-platinum { @apply border-cyan-300/30 bg-cyan-300/10 text-cyan-200; }
+.rank-vip { @apply border-violet-300/30 bg-gradient-to-r from-violet-500/15 to-primary/15 text-violet-200; }

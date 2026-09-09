@@ -450,7 +450,7 @@ components:
 
     BotUser:
       type: object
-      required: [id, telegramId, firstName, balance, isBlocked, createdAt]
+      required: [id, telegramId, firstName, balance, isBlocked, createdAt, updatedAt, totalOrders, confirmedOrders, totalSpent, purchasedStars]
       properties:
         id:
           type: integer
@@ -468,6 +468,18 @@ components:
           type: boolean
         createdAt:
           type: string
+        updatedAt:
+          type: string
+        totalOrders:
+          type: integer
+        confirmedOrders:
+          type: integer
+        totalSpent:
+          type: number
+        purchasedStars:
+          type: integer
+        lastActivityAt:
+          type: ["string", "null"]
 
     UserUpdate:
       type: object

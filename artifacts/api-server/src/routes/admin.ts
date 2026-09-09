@@ -153,6 +153,37 @@ router.get("/users", async (req, res): Promise<void> => {
     .select()
     .from(botUsersTable)
     .orderBy(desc(botUsersTable.createdAt));
+  const allOrders = await db
+    .select()
+    .from(botOrdersTable)
+    .orderBy(desc(botOrdersTable.createdAt));
+
+  const activityByUser = new Map<number, {
+    totalOrders: number;
+    confirmedOrders: number;
+    totalSpent: number;
+    purchasedStars: number;
+    lastActivityAt: Date | null;
+  }>();
+  for (const order of allOrders) {
+    const current = activityByUser.get(order.userId) ?? {
+      totalOrders: 0,
+      confirmedOrders: 0,
+      totalSpent: 0,
+      purchasedStars: 0,
+      lastActivityAt: null,
+    };
+    current.totalOrders += 1;
+    if (!current.lastActivityAt || order.createdAt > current.lastActivityAt) {
+      current.lastActivityAt = order.createdAt;
+    }
+    if (order.status === "confirmed") {
+      current.confirmedOrders += 1;
+      current.totalSpent += parseFloat(String(order.amount));
+      if (order.type === "stars") current.purchasedStars += order.stars ?? 0;
+    }
+    activityByUser.set(order.userId, current);
+  }
 
   const filtered = search
     ? allUsers.filter(
@@ -170,6 +201,15 @@ router.get("/users", async (req, res): Promise<void> => {
       ...u,
       balance: parseFloat(String(u.balance)),
       createdAt: u.createdAt.toISOString(),
+      updatedAt: u.updatedAt.toISOString(),
+      ...(activityByUser.get(u.id) ?? {
+        totalOrders: 0,
+        confirmedOrders: 0,
+        totalSpent: 0,
+        purchasedStars: 0,
+        lastActivityAt: null,
+      }),
+      lastActivityAt: activityByUser.get(u.id)?.lastActivityAt?.toISOString() ?? null,
     })),
     total: filtered.length,
     page,

@@ -101,6 +101,13 @@ export interface BotUser {
   balance: number;
   isBlocked: boolean;
   createdAt: string;
+  updatedAt: string;
+  totalOrders: number;
+  confirmedOrders: number;
+  totalSpent: number;
+  purchasedStars: number;
+  /** @nullable */
+  lastActivityAt?: string | null;
 }
 
 export interface UserUpdate {
