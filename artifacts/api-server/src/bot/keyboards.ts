@@ -196,6 +196,26 @@ export const reviewModerationKeyboard = (reviewId: number): TelegramBot.InlineKe
   ],
 });
 
+export const reviewPhotoKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
+  keyboard: [
+    [{ text: "⏭ Пропустити фото" }],
+    [{ text: "❌ Скасувати" }],
+  ],
+  resize_keyboard: true,
+  one_time_keyboard: true,
+  input_field_placeholder: "Надішліть фото або пропустіть",
+});
+
+export const reviewTextKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
+  keyboard: [
+    [{ text: "⏭ Пропустити текст" }],
+    [{ text: "❌ Скасувати" }],
+  ],
+  resize_keyboard: true,
+  one_time_keyboard: true,
+  input_field_placeholder: "Напишіть відгук або пропустіть",
+});
+
 export const premiumKeyboard = (
   p1: string, p3: string, p6: string, p12: string
 ): TelegramBot.InlineKeyboardMarkup => ({

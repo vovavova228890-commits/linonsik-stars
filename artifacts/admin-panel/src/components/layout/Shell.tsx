@@ -20,7 +20,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border/50 bg-card/80 backdrop-blur-xl">
         <div className="flex h-16 items-center px-6 border-b border-border/50">
           <div className="flex items-center gap-2 font-sans font-extrabold tracking-tight text-xl text-primary">
-            Linonsik Admin
+            Admin Panel
           </div>
         </div>
         <nav className="flex-1 overflow-auto py-6 px-4">
@@ -48,7 +48,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="p-6 border-t border-border/50 mt-auto">
           <div className="text-xs text-muted-foreground/60 text-center font-mono font-medium tracking-wider uppercase">
-            Control Room v2.0
+            Telegram Control
           </div>
         </div>
       </aside>

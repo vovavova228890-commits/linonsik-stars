@@ -40,44 +40,42 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   
-  /* Very bright, beautiful colors: Electric Telegram Blue & Star Gold */
-  --background: 210 60% 97%; 
-  --foreground: 222 50% 12%;
+  /* High-contrast black and red admin theme */
+  --background: 0 0% 4%;
+  --foreground: 0 0% 96%;
   
-  --card: 210 40% 99%;
-  --card-foreground: 222 50% 12%;
+  --card: 0 0% 8%;
+  --card-foreground: 0 0% 96%;
   
-  --popover: 210 40% 99%;
-  --popover-foreground: 222 50% 12%;
+  --popover: 0 0% 9%;
+  --popover-foreground: 0 0% 96%;
   
-  /* Electric Telegram Blue */
-  --primary: 212 100% 48%; 
-  --primary-foreground: 210 100% 99%;
+  --primary: 0 84% 56%;
+  --primary-foreground: 0 0% 100%;
   
-  /* Digital Stars Gold */
-  --secondary: 42 100% 53%;
-  --secondary-foreground: 222 50% 12%;
+  --secondary: 8 90% 55%;
+  --secondary-foreground: 0 0% 100%;
   
-  --muted: 210 30% 92%;
-  --muted-foreground: 215 20% 45%;
+  --muted: 0 0% 14%;
+  --muted-foreground: 0 0% 63%;
   
-  --accent: 212 100% 94%;
-  --accent-foreground: 212 100% 30%;
+  --accent: 0 55% 16%;
+  --accent-foreground: 0 85% 72%;
   
-  --destructive: 348 100% 60%;
-  --destructive-foreground: 210 100% 99%;
+  --destructive: 0 84% 56%;
+  --destructive-foreground: 0 0% 100%;
   
   --success: 152 76% 41%;
   --success-foreground: 210 100% 99%;
 
-  --warning: 42 100% 53%;
-  --warning-foreground: 222 50% 12%;
+  --warning: 22 92% 54%;
+  --warning-foreground: 0 0% 100%;
 
-  --border: 212 30% 88%;
-  --input: 212 30% 88%;
-  --ring: 212 100% 48%;
+  --border: 0 18% 20%;
+  --input: 0 18% 20%;
+  --ring: 0 84% 56%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-mono: 'Space Mono', monospace;

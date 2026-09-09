@@ -23,6 +23,8 @@ import {
   reviewsKeyboard,
   starsRatingKeyboard,
   reviewModerationKeyboard,
+  reviewPhotoKeyboard,
+  reviewTextKeyboard,
   premiumKeyboard,
   calculatorExitKeyboard,
   calculatorModeKeyboard,
@@ -674,15 +676,49 @@ async function handleMessage(msg: TelegramBot.Message) {
     return;
   }
 
-  // ── Review text ────────────────────────────────────────────────────────────
+  // ── Optional review photo ──────────────────────────────────────────────────
+  if (state.step === "await_review_photo") {
+    if (text === "❌ Скасувати") {
+      clearState(chatId);
+      await bot.sendMessage(chatId, "❌ Відгук скасовано.", { reply_markup: mainMenuKeyboard() });
+      return;
+    }
+    const photoFileId = msg.photo?.[msg.photo.length - 1]?.file_id;
+    if (!photoFileId && text !== "⏭ Пропустити фото") {
+      await bot.sendMessage(
+        chatId,
+        "📸 Надішліть одне фото або натисніть <b>«Пропустити фото»</b>.",
+        { parse_mode: "HTML", reply_markup: reviewPhotoKeyboard() },
+      );
+      return;
+    }
+    const { rating, orderId } = state.data as { rating: number; orderId: number };
+    setState(chatId, "await_review_text", { rating, orderId, photoFileId: photoFileId ?? null });
+    await bot.sendMessage(
+      chatId,
+      photoFileId
+        ? "✅ <b>Фото додано!</b>\n\n📝 Тепер напишіть кілька слів про покупку або пропустіть цей крок."
+        : "📝 <b>Тепер додайте текст відгуку</b>\n\nНапишіть кілька слів про покупку або пропустіть цей крок.",
+      { parse_mode: "HTML", reply_markup: reviewTextKeyboard() },
+    );
+    return;
+  }
+
+  // ── Optional review text ───────────────────────────────────────────────────
   if (state.step === "await_review_text") {
-    const reviewComment = (msg.caption ?? text).trim();
-    const reviewPhotoFileId = msg.photo?.[msg.photo.length - 1]?.file_id ?? null;
+    if (text === "❌ Скасувати") {
+      clearState(chatId);
+      await bot.sendMessage(chatId, "❌ Відгук скасовано.", { reply_markup: mainMenuKeyboard() });
+      return;
+    }
+    const reviewComment =
+      text === "⏭ Пропустити текст" ? "Без текстового коментаря" : (msg.caption ?? text).trim();
+    const reviewPhotoFileId = (state.data as { photoFileId?: string | null }).photoFileId ?? null;
     if (!reviewComment) {
       await bot.sendMessage(
         chatId,
-        "📝 Додайте коментар до відгуку. Можна надіслати текст або фото з підписом.",
-        { reply_markup: cancelKeyboard() },
+        "📝 Напишіть текст або натисніть <b>«Пропустити текст»</b>.",
+        { parse_mode: "HTML", reply_markup: reviewTextKeyboard() },
       );
       return;
     }
@@ -1551,11 +1587,13 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       });
       return;
     }
-    setState(chatId, "await_review_text", { rating, orderId });
+    setState(chatId, "await_review_photo", { rating, orderId });
     await bot.sendMessage(
       chatId,
-      `${"⭐️".repeat(rating)} Ви поставили ${rating}/5\n\n✨ Тепер напишіть ваш відгук:`,
-      { reply_markup: cancelKeyboard() }
+      `${"⭐️".repeat(rating)} <b>Оцінка: ${rating}/5</b>\n\n` +
+        "📸 <b>Крок 1 із 2 — фото</b>\n" +
+        "Додайте фото до відгуку або пропустіть цей крок.",
+      { parse_mode: "HTML", reply_markup: reviewPhotoKeyboard() }
     );
     return;
   }
