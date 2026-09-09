@@ -204,3 +204,32 @@
   .customer-stat { padding: .55rem; }
   .customer-stat strong { font-size: .68rem; }
 }
+
+.dashboard-feature {
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .04), 0 18px 50px hsl(230 80% 2% / .22);
+}
+.leader-row {
+  @apply flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3 transition-all duration-300;
+}
+.leader-row:hover {
+  @apply border-primary/20 bg-primary/[0.035];
+  transform: translateX(3px);
+}
+.leader-place {
+  @apply grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-[11px] font-black text-muted-foreground;
+}
+.leader-place-1 { @apply border-primary/25 bg-primary/10 text-primary; }
+.leader-place-2 { @apply border-slate-200/20 bg-slate-200/10 text-slate-200; }
+.leader-place-3 { @apply border-orange-400/20 bg-orange-400/10 text-orange-300; }
+.pulse-stat {
+  @apply flex min-w-0 flex-col rounded-xl border border-white/[0.06] bg-black/20 p-3;
+}
+.pulse-stat strong {
+  @apply mt-3 truncate text-xl font-bold text-white;
+}
+.pulse-stat small {
+  @apply mt-1 text-[9px] uppercase tracking-wider text-muted-foreground;
+}
+.pulse-icon {
+  @apply grid h-8 w-8 place-items-center rounded-lg border border-current/10;
+}

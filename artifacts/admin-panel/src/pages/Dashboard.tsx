@@ -1,14 +1,26 @@
 import React from "react";
-import { useGetAdminStats, useListOrders } from "@workspace/api-client-react";
+import { useGetAdminStats, useListOrders, useListUsers } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Users, ShoppingBag, Clock, TrendingUp, AlertCircle, ChevronRight, DollarSign } from "lucide-react";
+import { Users, ShoppingBag, Clock, TrendingUp, AlertCircle, ChevronRight, DollarSign, Trophy, Activity, Zap, Star, Crown } from "lucide-react";
 import { formatMoney, formatDate } from "@/lib/utils";
 import { Link } from "wouter";
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useGetAdminStats();
   const { data: ordersData, isLoading: ordersLoading } = useListOrders({ limit: 5 });
+  const { data: usersData, isLoading: usersLoading } = useListUsers({ limit: 5000 });
+  const topBuyers = [...(usersData?.users ?? [])]
+    .filter((user) => user.confirmedOrders > 0)
+    .sort((a, b) => b.totalSpent - a.totalSpent)
+    .slice(0, 3);
+  const activeUsers = (usersData?.users ?? []).filter((user) => {
+    const lastSeen = new Date(user.lastActivityAt ?? user.createdAt).getTime();
+    return !user.isBlocked && Date.now() - lastSeen <= 30 * 86_400_000;
+  }).length;
+  const conversionRate = stats?.totalOrders
+    ? Math.round((stats.confirmedOrders / stats.totalOrders) * 100)
+    : 0;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -120,6 +132,86 @@ export default function Dashboard() {
           </div>
         </div>
       ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+        <section className="glass-panel dashboard-feature rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+          <div className="flex items-center justify-between gap-4 mb-6 relative">
+            <div>
+              <div className="flex items-center gap-2 text-primary mb-1.5">
+                <Trophy className="h-4 w-4" />
+                <span className="text-[10px] font-bold uppercase tracking-[.2em]">Топ покупателей</span>
+              </div>
+              <h2 className="text-xl font-bold text-white">Звёздная тройка</h2>
+            </div>
+            <Link href="/users" className="text-xs font-bold text-primary hover:text-white transition-colors">
+              Все клиенты
+            </Link>
+          </div>
+
+          {usersLoading ? (
+            <div className="space-y-3"><Skeleton className="h-16 bg-white/5" /><Skeleton className="h-16 bg-white/5" /></div>
+          ) : topBuyers.length ? (
+            <div className="space-y-2">
+              {topBuyers.map((user, index) => (
+                <div key={user.id} className="leader-row" data-testid={`row-top-buyer-${user.id}`}>
+                  <div className={`leader-place leader-place-${index + 1}`}>
+                    {index === 0 ? <Crown className="h-4 w-4" /> : index + 1}
+                  </div>
+                  <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/20 to-violet-500/15 border border-white/10 grid place-items-center font-bold text-primary shrink-0">
+                    {user.firstName.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-white truncate">{user.firstName} {user.lastName}</p>
+                    <p className="text-[10px] text-muted-foreground">{user.confirmedOrders} покупок · {user.purchasedStars.toLocaleString("ru-RU")} Stars</p>
+                  </div>
+                  <strong className="text-sm text-primary whitespace-nowrap">{formatMoney(user.totalSpent)}</strong>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground py-8 text-center">Рейтинг появится после первой подтверждённой покупки.</p>
+          )}
+        </section>
+
+        <section className="glass-panel dashboard-feature rounded-2xl p-5 sm:p-6">
+          <div className="flex items-center gap-2 text-violet-300 mb-1.5">
+            <Activity className="h-4 w-4" />
+            <span className="text-[10px] font-bold uppercase tracking-[.2em]">Пульс магазина</span>
+          </div>
+          <h2 className="text-xl font-bold text-white mb-6">Прямо сейчас</h2>
+          <div className="space-y-5">
+            <div>
+              <div className="flex justify-between text-xs mb-2">
+                <span className="text-muted-foreground">Успешные заказы</span>
+                <strong className="text-emerald-300">{conversionRate}%</strong>
+              </div>
+              <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-300 transition-all duration-700" style={{ width: `${conversionRate}%` }} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="pulse-stat">
+                <span className="pulse-icon bg-violet-500/10 text-violet-300"><Zap className="h-4 w-4" /></span>
+                <strong>{activeUsers}</strong>
+                <small>активных за 30 дней</small>
+              </div>
+              <div className="pulse-stat">
+                <span className="pulse-icon bg-primary/10 text-primary"><Star className="h-4 w-4" /></span>
+                <strong>{usersData?.users.reduce((sum, user) => sum + user.purchasedStars, 0).toLocaleString("ru-RU") ?? 0}</strong>
+                <small>Stars куплено всего</small>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-400/10 bg-emerald-400/[0.04] p-3">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              </span>
+              <p className="text-xs text-white/80">Второй бот онлайн, данные обновляются автоматически</p>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
