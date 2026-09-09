@@ -944,6 +944,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     ]);
     const confirmed = orders.filter((order) => order.status === "confirmed");
     const ranking = users
+      .filter((user) => !user.isLeaderboardHidden)
       .map((user) => {
         const purchases = confirmed.filter((order) => order.userId === user.id);
         const spent = purchases.reduce((sum, order) => sum + parseFloat(String(order.amount)), 0);
