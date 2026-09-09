@@ -130,3 +130,6 @@ router = "path"
 [workflows.workflow.tasks.env]
 PORT = "8081"
 BASE_PATH = "/__mockup"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-e287889e-3db0-40a8-ac48-66eff8511ad6"
