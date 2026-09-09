@@ -4,10 +4,21 @@ import { createAdminAccessToken } from "../lib/adminAccess";
 let customMenuButtonLabels: string[] = [];
 
 function adminMiniAppUrl(adminId: number): string | null {
-  const configuredMiniAppUrl = process.env.ADMIN_MINI_APP_URL?.trim();
-  // Telegram must receive the stable production URL. A .replit.dev preview
-  // can show Replit's access page instead of the Mini App to end users.
-  const baseUrl = configuredMiniAppUrl || "https://payment-bot-vovavova228890.replit.app/admin/";
+  const isProduction = process.env.NODE_ENV === "production";
+  const configuredMiniAppUrl = (
+    isProduction
+      ? process.env.ADMIN_MINI_APP_URL
+      : process.env.ADMIN_DEV_MINI_APP_URL
+  )?.trim();
+  const devDomain = process.env.REPLIT_DEV_DOMAIN?.trim();
+  const devUrl = devDomain
+    ? `${devDomain.startsWith("http") ? devDomain : `https://${devDomain}`}/admin/`
+    : null;
+  // During development, use the current public .replit.dev URL so admins can
+  // open the panel without waiting for a production publish. In production,
+  // keep using the stable .replit.app URL.
+  const baseUrl = configuredMiniAppUrl
+    || (isProduction ? "https://payment-bot-vovavova228890.replit.app/admin/" : devUrl);
   if (!baseUrl) return null;
   const separator = baseUrl.includes("?") ? "&" : "?";
   return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
