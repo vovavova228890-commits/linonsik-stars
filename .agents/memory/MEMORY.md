@@ -1,3 +1,4 @@
 - [Review bonus policy](review-bonus-policy.md) — one accepted review per confirmed order awards one bonus Star.
 - [Polling workflow ports](polling-workflow-ports.md) — console polling services should not wait for a forwarded HTTP port.
 - [Environment-specific Mini App links](dev-miniapp-links.md) — development bots use the current public dev host; production uses the published app URL.
+- [OpenAPI codegen output cleanup](openapi-codegen-cleaning.md) — validate YAML first because failed Orval runs can remove generated API clients.
