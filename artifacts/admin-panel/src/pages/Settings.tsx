@@ -9,7 +9,6 @@ import {
   getListCustomButtonsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,11 +87,11 @@ export default function Settings() {
       },
       {
         onSuccess: () => {
-          toast.success("Налаштування збережено");
+          toast.success("Настройки сохранены");
           queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
         },
         onError: () => {
-          toast.error("Помилка при збереженні налаштувань");
+          toast.error("Ошибка при сохранении настроек");
         },
       }
     );
@@ -101,7 +100,7 @@ export default function Settings() {
   const handleAddCustomButton = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customButtonLabel.trim() || !customButtonResponse.trim()) {
-      toast.error("Вкажіть назву кнопки та відповідь бота");
+      toast.error("Укажите название кнопки и ответ");
       return;
     }
     createCustomButton.mutate(
@@ -117,10 +116,10 @@ export default function Settings() {
           setCustomButtonLabel("");
           setCustomButtonResponse("");
           setCustomButtonSortOrder("0");
-          toast.success("Кнопку додано до меню бота");
+          toast.success("Кнопка добавлена");
           queryClient.invalidateQueries({ queryKey: getListCustomButtonsQueryKey() });
         },
-        onError: () => toast.error("Не вдалося додати кнопку"),
+        onError: () => toast.error("Не удалось добавить кнопку"),
       },
     );
   };
@@ -130,169 +129,100 @@ export default function Settings() {
       { id },
       {
         onSuccess: () => {
-          toast.success("Кнопку видалено");
+          toast.success("Кнопка удалена");
           queryClient.invalidateQueries({ queryKey: getListCustomButtonsQueryKey() });
         },
-        onError: () => toast.error("Не вдалося видалити кнопку"),
+        onError: () => toast.error("Не удалось удалить кнопку"),
       },
     );
   };
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[60vh] space-y-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="font-medium text-muted-foreground animate-pulse">Завантаження налаштувань...</p>
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="font-mono text-sm uppercase tracking-widest text-muted-foreground animate-pulse">Загрузка конфигурации...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 pb-10 max-w-4xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">Налаштування</h1>
-          <p className="text-muted-foreground mt-2 font-medium text-base sm:text-lg">Глобальні параметри бота та реквізити.</p>
+    <div className="space-y-10 max-w-5xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 sticky top-16 z-30 glass-header py-4 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:p-0 sm:m-0">
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Настройки</h1>
+          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Глобальные параметры и реквизиты Bot 02.</p>
         </div>
-        <Button onClick={handleSubmit} size="lg" disabled={updateSettings.isPending} className="w-full sm:w-auto font-bold shadow-lg shadow-primary/20">
+        <Button onClick={handleSubmit} size="lg" disabled={updateSettings.isPending} className="w-full sm:w-auto font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-12 px-8">
           {updateSettings.isPending ? (
-            <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
-            <Save className="h-5 w-5 mr-2" />
+            <Save className="h-4 w-4 mr-2" />
           )}
-          Зберегти всі зміни
+          Сохранить изменения
         </Button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Rates */}
-        <Card className="border-none shadow-sm bg-card/60 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Star className="h-5 w-5 text-secondary-foreground" />
-              Курси та Тарифи
-            </CardTitle>
-            <CardDescription className="text-sm">Встановіть курс продажу та купівлі зірок (в грн за одиницю).</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <Label htmlFor="starsRate" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Курс продажу (грн)</Label>
-                <div className="relative">
-                  <Input
-                    id="starsRate"
-                    name="starsRate"
-                    type="number"
-                    step="0.01"
-                    value={formData.starsRate}
-                    onChange={handleChange}
-                    required
-                    className="h-12 text-lg font-mono font-bold shadow-inner bg-background border-border/50"
-                  />
-                  <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-muted-foreground font-bold">
-                    ₴
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="space-y-8">
+            {/* Rates */}
+            <div className="glass-panel rounded-2xl overflow-hidden">
+              <div className="border-b border-white/[0.06] p-5 flex items-center gap-3">
+                <Star className="h-5 w-5 text-primary" />
+                <h2 className="text-lg font-bold text-white">Курсы и Тарифы</h2>
               </div>
-              <div className="space-y-3">
-                <Label htmlFor="sellRate" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Курс скупки (грн)</Label>
-                <div className="relative">
-                  <Input
-                    id="sellRate"
-                    name="sellRate"
-                    type="number"
-                    step="0.01"
-                    value={formData.sellRate}
-                    onChange={handleChange}
-                    required
-                    className="h-12 text-lg font-mono font-bold shadow-inner bg-background border-border/50"
-                  />
-                  <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-muted-foreground font-bold">
-                    ₴
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Payment cards */}
-        <Card className="border-none shadow-sm bg-card/60 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <CreditCard className="h-5 w-5 text-primary" />
-              Реквізити для оплати
-            </CardTitle>
-            <CardDescription className="text-sm">Картки, які будуть показані користувачам при оформленні замовлення.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 space-y-6">
-            <div className="space-y-3">
-              <Label htmlFor="privatCard" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">ПриватБанк</Label>
-              <Input
-                id="privatCard"
-                name="privatCard"
-                value={formData.privatCard}
-                onChange={handleChange}
-                className="h-12 font-mono text-lg shadow-inner bg-background border-border/50"
-                placeholder="4149 6090 0000 0000"
-              />
-            </div>
-            <div className="space-y-3">
-              <Label htmlFor="monoCard" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">МоноБанк</Label>
-              <Input
-                id="monoCard"
-                name="monoCard"
-                value={formData.monoCard}
-                onChange={handleChange}
-                className="h-12 font-mono text-lg shadow-inner bg-background border-border/50"
-                placeholder="5375 4141 0000 0000"
-              />
-            </div>
-            <div className="space-y-3">
-              <Label htmlFor="abankCard" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">АБанк</Label>
-              <Input
-                id="abankCard"
-                name="abankCard"
-                value={formData.abankCard}
-                onChange={handleChange}
-                className="h-12 font-mono text-lg shadow-inner bg-background border-border/50"
-                placeholder="Залиште порожнім, щоб приховати кнопку"
-              />
-            </div>
-            <div className="pt-4 border-t border-border/50 space-y-3">
-              <Label htmlFor="paymentRecipient" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Отримувач (ПІБ)</Label>
-              <Input
-                id="paymentRecipient"
-                name="paymentRecipient"
-                value={formData.paymentRecipient}
-                onChange={handleChange}
-                className="h-12 text-lg shadow-inner bg-background border-border/50 font-bold"
-                placeholder="Іваненко Іван Іванович"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Premium prices */}
-        <Card className="border-none shadow-sm bg-card/60 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Star className="h-5 w-5 text-primary" />
-              Ціни Telegram Premium
-            </CardTitle>
-            <CardDescription className="text-sm">Вкажіть ціну у гривнях для кожного терміну підписки. Значення 0 = не показувати.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              {[
-                { id: "1", label: "1 місяць" },
-                { id: "3", label: "3 місяці" },
-                { id: "6", label: "6 місяців" },
-                { id: "12", label: "12 місяців" }
-              ].map((term) => (
-                <div key={term.id} className="space-y-3">
-                  <Label htmlFor={`premiumPrice${term.id}`} className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{term.label}</Label>
+              <div className="p-6 grid grid-cols-2 gap-6">
+                <div className="space-y-3">
+                  <Label htmlFor="starsRate" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Курс продажи (грн)</Label>
                   <div className="relative">
+                    <Input
+                      id="starsRate"
+                      name="starsRate"
+                      type="number"
+                      step="0.01"
+                      value={formData.starsRate}
+                      onChange={handleChange}
+                      required
+                      className="h-12 text-lg font-mono bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                    />
+                    <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-muted-foreground font-mono">₴</div>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  <Label htmlFor="sellRate" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Курс скупки (грн)</Label>
+                  <div className="relative">
+                    <Input
+                      id="sellRate"
+                      name="sellRate"
+                      type="number"
+                      step="0.01"
+                      value={formData.sellRate}
+                      onChange={handleChange}
+                      required
+                      className="h-12 text-lg font-mono bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                    />
+                    <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-muted-foreground font-mono">₴</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Premium */}
+            <div className="glass-panel rounded-2xl overflow-hidden">
+              <div className="border-b border-white/[0.06] p-5 flex items-center gap-3">
+                <Star className="h-5 w-5 text-purple-400" />
+                <h2 className="text-lg font-bold text-white">Telegram Premium</h2>
+              </div>
+              <div className="p-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {[
+                  { id: "1", label: "1 мес." },
+                  { id: "3", label: "3 мес." },
+                  { id: "6", label: "6 мес." },
+                  { id: "12", label: "12 мес." }
+                ].map((term) => (
+                  <div key={term.id} className="space-y-2">
+                    <Label htmlFor={`premiumPrice${term.id}`} className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{term.label}</Label>
                     <Input
                       id={`premiumPrice${term.id}`}
                       name={`premiumPrice${term.id}`}
@@ -302,143 +232,163 @@ export default function Settings() {
                       value={(formData as any)[`premiumPrice${term.id}`]}
                       onChange={handleChange}
                       placeholder="0"
-                      className="h-12 font-mono font-bold shadow-inner bg-background border-border/50 text-center"
+                      className="h-10 font-mono bg-black/40 border-white/10 text-white text-center focus-visible:ring-primary"
                     />
                   </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Review channel */}
-        <Card className="border-none shadow-sm bg-card/60 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <MessageSquare className="h-5 w-5 text-primary" />
-              Канал відгуків
-            </CardTitle>
-            <CardDescription className="text-sm">
-              Бот публікуватиме відгуки користувачів у цей канал автоматично.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 space-y-6">
-            <div className="space-y-3">
-              <Label htmlFor="reviewChannelId" className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Username або ID каналу</Label>
-              <Input
-                id="reviewChannelId"
-                name="reviewChannelId"
-                value={formData.reviewChannelId}
-                onChange={handleChange}
-                placeholder="@myreviews або -1001234567890"
-                className="h-12 font-mono text-lg shadow-inner bg-background border-border/50"
-              />
-            </div>
-            <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
-              <Info className="h-5 w-5 mt-0.5 shrink-0 text-primary" />
-              <div className="space-y-2">
-                <p className="font-extrabold text-foreground">Як налаштувати:</p>
-                <ol className="list-decimal list-inside space-y-1.5 text-muted-foreground font-medium">
-                  <li>Додайте бота до каналу як учасника</li>
-                  <li>Зробіть бота адміністратором каналу</li>
-                  <li>Дозвольте боту <strong className="text-foreground">«Публікувати повідомлення»</strong></li>
-                  <li>Вкажіть <code className="font-mono bg-background/50 px-1.5 py-0.5 rounded border border-border/50 text-foreground">@username</code> каналу вище і збережіть</li>
-                </ol>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Custom bot menu buttons */}
-        <Card className="border-none shadow-sm bg-card/60 backdrop-blur-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <LayoutGrid className="h-5 w-5 text-primary" />
-              Додаткові кнопки бота
-            </CardTitle>
-            <CardDescription className="text-sm">
-              Створіть кнопку в головному меню та вкажіть, який текст бот має надіслати у відповідь.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 space-y-8">
-            <div className="bg-background rounded-xl p-4 border border-border/50 shadow-sm space-y-4">
-              <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground mb-4">Створити нову кнопку</h3>
-              <div className="grid gap-4 md:grid-cols-[1fr_1.5fr_100px_auto] items-end">
-                <div className="space-y-2">
-                  <Label htmlFor="customButtonLabel" className="text-xs font-bold">Назва кнопки</Label>
-                  <Input
-                    id="customButtonLabel"
-                    value={customButtonLabel}
-                    onChange={(e) => setCustomButtonLabel(e.target.value)}
-                    placeholder="Купити Premium"
-                    maxLength={64}
-                    className="h-10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="customButtonResponse" className="text-xs font-bold">Відповідь бота</Label>
-                  <Input
-                    id="customButtonResponse"
-                    value={customButtonResponse}
-                    onChange={(e) => setCustomButtonResponse(e.target.value)}
-                    placeholder="Напишіть текст відповіді..."
-                    maxLength={4000}
-                    className="h-10"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="customButtonSortOrder" className="text-xs font-bold">Порядок</Label>
-                  <Input
-                    id="customButtonSortOrder"
-                    type="number"
-                    min="0"
-                    value={customButtonSortOrder}
-                    onChange={(e) => setCustomButtonSortOrder(e.target.value)}
-                    className="h-10 text-center"
-                  />
-                </div>
-                <Button type="button" onClick={handleAddCustomButton} disabled={createCustomButton.isPending} className="h-10 px-6 font-bold w-full md:w-auto">
-                  {createCustomButton.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
-                  Додати
-                </Button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-3">
-              <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Існуючі кнопки</h3>
-              {customButtons.length > 0 ? (
+            {/* Review Channel */}
+            <div className="glass-panel rounded-2xl overflow-hidden">
+              <div className="border-b border-white/[0.06] p-5 flex items-center gap-3">
+                <MessageSquare className="h-5 w-5 text-blue-400" />
+                <h2 className="text-lg font-bold text-white">Канал отзывов</h2>
+              </div>
+              <div className="p-6 space-y-6">
                 <div className="space-y-3">
-                  {customButtons.map((button) => (
-                    <div key={button.id} className="flex items-start justify-between gap-4 rounded-xl border border-border/50 bg-background/50 p-4 shadow-sm group hover:border-primary/30 transition-colors">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-3 mb-1">
-                          <span className="font-bold text-foreground">{button.label}</span>
-                          <span className="text-[10px] font-mono font-bold bg-muted px-2 py-0.5 rounded text-muted-foreground uppercase tracking-widest">Порядок: {button.sortOrder}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words">{button.response}</p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="shrink-0 text-destructive opacity-50 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
-                        onClick={() => handleDeleteCustomButton(button.id)}
-                        disabled={deleteCustomButton.isPending}
-                        title="Видалити кнопку"
-                      >
-                        <Trash2 className="h-5 w-5" />
+                  <Label htmlFor="reviewChannelId" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">ID канала или @username</Label>
+                  <Input
+                    id="reviewChannelId"
+                    name="reviewChannelId"
+                    value={formData.reviewChannelId}
+                    onChange={handleChange}
+                    placeholder="@myreviews или -100..."
+                    className="h-12 font-mono bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                  />
+                </div>
+                <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-4 text-xs text-muted-foreground">
+                  <Info className="h-4 w-4 mt-0.5 shrink-0" />
+                  <p>Бот должен быть администратором канала с правом на публикацию сообщений.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-8">
+            {/* Payment Requisites */}
+            <div className="glass-panel rounded-2xl overflow-hidden">
+              <div className="border-b border-white/[0.06] p-5 flex items-center gap-3">
+                <CreditCard className="h-5 w-5 text-success" />
+                <h2 className="text-lg font-bold text-white">Реквизиты для оплаты</h2>
+              </div>
+              <div className="p-6 space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="privatCard" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">ПриватБанк</Label>
+                  <Input
+                    id="privatCard"
+                    name="privatCard"
+                    value={formData.privatCard}
+                    onChange={handleChange}
+                    className="h-11 font-mono tracking-widest bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="monoCard" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">МоноБанк</Label>
+                  <Input
+                    id="monoCard"
+                    name="monoCard"
+                    value={formData.monoCard}
+                    onChange={handleChange}
+                    className="h-11 font-mono tracking-widest bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="abankCard" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">А-Банк</Label>
+                  <Input
+                    id="abankCard"
+                    name="abankCard"
+                    value={formData.abankCard}
+                    onChange={handleChange}
+                    className="h-11 font-mono tracking-widest bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                    placeholder="Оставьте пустым для скрытия"
+                  />
+                </div>
+                <div className="pt-4 border-t border-white/[0.06] space-y-2">
+                  <Label htmlFor="paymentRecipient" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Получатель (ФИО)</Label>
+                  <Input
+                    id="paymentRecipient"
+                    name="paymentRecipient"
+                    value={formData.paymentRecipient}
+                    onChange={handleChange}
+                    className="h-11 bg-black/40 border-white/10 text-white focus-visible:ring-primary"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Buttons */}
+            <div className="glass-panel rounded-2xl overflow-hidden">
+              <div className="border-b border-white/[0.06] p-5 flex items-center gap-3">
+                <LayoutGrid className="h-5 w-5 text-pink-400" />
+                <h2 className="text-lg font-bold text-white">Доп. кнопки бота</h2>
+              </div>
+              <div className="p-6 space-y-6">
+                <div className="bg-white/5 rounded-xl p-4 border border-white/10 space-y-4">
+                  <h3 className="font-bold text-[10px] uppercase tracking-widest text-muted-foreground">Новая кнопка</h3>
+                  <div className="grid gap-3">
+                    <Input
+                      value={customButtonLabel}
+                      onChange={(e) => setCustomButtonLabel(e.target.value)}
+                      placeholder="Название кнопки"
+                      className="h-10 bg-black/40 border-white/10 text-white"
+                    />
+                    <Input
+                      value={customButtonResponse}
+                      onChange={(e) => setCustomButtonResponse(e.target.value)}
+                      placeholder="Ответ бота..."
+                      className="h-10 bg-black/40 border-white/10 text-white"
+                    />
+                    <div className="flex gap-3">
+                      <Input
+                        type="number"
+                        min="0"
+                        value={customButtonSortOrder}
+                        onChange={(e) => setCustomButtonSortOrder(e.target.value)}
+                        className="h-10 w-24 text-center bg-black/40 border-white/10 text-white"
+                        placeholder="Порядок"
+                      />
+                      <Button type="button" onClick={handleAddCustomButton} disabled={createCustomButton.isPending} className="flex-1 h-10 bg-white/10 hover:bg-white/20 text-white border-none">
+                        {createCustomButton.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                        Добавить
                       </Button>
                     </div>
-                  ))}
+                  </div>
                 </div>
-              ) : (
-                <div className="text-center py-8 border border-dashed border-border/50 rounded-xl">
-                  <p className="text-sm font-medium text-muted-foreground">Кастомних кнопок ще немає.</p>
+
+                <div className="space-y-2">
+                  {customButtons.length > 0 ? (
+                    customButtons.map((button) => (
+                      <div key={button.id} className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-black/20 p-3 group hover:border-white/20 transition-colors">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-bold text-sm text-white">{button.label}</span>
+                            <span className="text-[8px] font-mono bg-white/10 px-1.5 py-0.5 rounded text-muted-foreground uppercase tracking-widest">Sort: {button.sortOrder}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground truncate">{button.response}</p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:bg-destructive/20 hover:text-destructive shrink-0"
+                          onClick={() => handleDeleteCustomButton(button.id)}
+                          disabled={deleteCustomButton.isPending}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-6 text-xs text-muted-foreground">
+                      Нет дополнительных кнопок.
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </form>
     </div>
   );

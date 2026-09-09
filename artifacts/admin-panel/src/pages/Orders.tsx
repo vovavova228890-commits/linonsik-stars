@@ -6,7 +6,6 @@ import {
   getListOrdersQueryKey 
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -38,7 +37,7 @@ export default function Orders() {
   const handleStatusChange = (id: number, status: string) => {
     updateOrder.mutate({ id, data: { status } }, {
       onSuccess: () => {
-        toast.success(`Статус замовлення #${id} змінено на ${status}`);
+        toast.success(`Статус заказа #${id} изменен на ${status}`);
         queryClient.setQueryData(getListOrdersQueryKey({ status: statusFilter === "all" ? undefined : statusFilter, limit: 50 }), (old: any) => {
           if (!old) return old;
           return {
@@ -48,7 +47,7 @@ export default function Orders() {
         });
       },
       onError: () => {
-        toast.error("Помилка при оновленні статусу");
+        toast.error("Ошибка при обновлении статуса");
       }
     });
   };
@@ -56,11 +55,11 @@ export default function Orders() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "pending":
-        return <Badge className="bg-warning/20 text-warning hover:bg-warning/30 border-none font-semibold">Очікує</Badge>;
+        return <Badge className="bg-warning/10 text-warning hover:bg-warning/20 border-warning/20 font-medium">Ожидает</Badge>;
       case "confirmed":
-        return <Badge className="bg-success/20 text-success hover:bg-success/30 border-none font-semibold">Підтверджено</Badge>;
+        return <Badge className="bg-success/10 text-success hover:bg-success/20 border-success/20 font-medium">Подтвержден</Badge>;
       case "rejected":
-        return <Badge className="bg-destructive/20 text-destructive hover:bg-destructive/30 border-none font-semibold">Відхилено</Badge>;
+        return <Badge className="bg-destructive/10 text-destructive hover:bg-destructive/20 border-destructive/20 font-medium">Отклонен</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -74,97 +73,96 @@ export default function Orders() {
   const copyFileId = () => {
     if (receiptInfo?.fileId) {
       navigator.clipboard.writeText(receiptInfo.fileId);
-      toast.success("File ID скопійовано");
+      toast.success("File ID скопирован");
     }
   };
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">Замовлення</h1>
-          <p className="text-muted-foreground mt-2 font-medium text-base sm:text-lg">Управління транзакціями та перевірка чеків.</p>
+    <div className="space-y-10">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Заказы</h1>
+          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Управление транзакциями и проверка чеков.</p>
         </div>
-        <div className="w-full md:w-64 flex items-center gap-2 bg-card/60 backdrop-blur-sm p-1.5 rounded-xl shadow-sm">
+        <div className="w-full md:w-64 flex items-center gap-2 glass-panel p-1.5 rounded-xl">
           <div className="pl-3 text-muted-foreground shrink-0"><Filter className="h-4 w-4" /></div>
           <Select 
             value={statusFilter} 
             onChange={(event) => setStatusFilter(event.target.value)}
-            className="border-none bg-transparent font-semibold shadow-none focus:ring-0"
+            className="border-none bg-transparent font-medium shadow-none focus:ring-0 text-white"
           >
-            <option value="all">Всі статуси</option>
-            <option value="pending">Очікують</option>
-            <option value="confirmed">Підтверджено</option>
-            <option value="rejected">Відхилено</option>
+            <option value="all">Все статусы</option>
+            <option value="pending">Ожидают</option>
+            <option value="confirmed">Подтверждены</option>
+            <option value="rejected">Отклонены</option>
           </Select>
         </div>
       </div>
 
-      <div className="bg-card/60 backdrop-blur-sm rounded-2xl border-none shadow-sm overflow-hidden min-h-[400px]">
+      <div className="glass-panel rounded-2xl overflow-hidden min-h-[400px]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground space-y-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="font-medium animate-pulse">Завантаження замовлень...</p>
+            <p className="font-mono text-sm uppercase tracking-widest animate-pulse">Загрузка данных...</p>
           </div>
         ) : ordersData?.orders.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground space-y-4 px-4 text-center">
-            <div className="h-16 w-16 bg-muted rounded-full flex items-center justify-center">
-              <ShoppingBag className="h-8 w-8" />
+            <div className="h-16 w-16 bg-white/5 rounded-full flex items-center justify-center border border-white/10">
+              <ShoppingBag className="h-8 w-8 opacity-50" />
             </div>
-            <h3 className="text-xl font-bold text-foreground">Замовлень не знайдено</h3>
-            <p>За вибраним фільтром немає жодної транзакції.</p>
+            <h3 className="text-lg font-bold text-white">Заказов не найдено</h3>
+            <p className="text-sm">По выбранному фильтру нет ни одной транзакции.</p>
             {statusFilter !== "all" && (
-              <Button variant="outline" onClick={() => setStatusFilter("all")} className="mt-2">
-                Скинути фільтр
+              <Button variant="outline" onClick={() => setStatusFilter("all")} className="mt-4 border-white/10 hover:bg-white/5 text-white">
+                Сбросить фильтр
               </Button>
             )}
           </div>
         ) : (
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-white/[0.06]">
             {ordersData?.orders.map((order) => (
-              <div key={order.id} className="p-4 sm:p-6 hover:bg-muted/50 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-6 group">
-                <div className="flex items-start gap-4 flex-1">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 font-bold shadow-inner">
+              <div key={order.id} className="p-4 sm:p-6 hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-6 group">
+                <div className="flex items-start gap-5 flex-1">
+                  <div className="h-12 w-12 rounded-xl bg-white/5 border border-white/10 text-muted-foreground flex items-center justify-center shrink-0 font-bold">
                     {order.firstName ? order.firstName.charAt(0).toUpperCase() : "?"}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-foreground text-lg">{order.firstName}</span>
-                      {order.username && <span className="text-muted-foreground font-medium">@{order.username}</span>}
+                      <span className="font-bold text-white text-base">{order.firstName}</span>
+                      {order.username && <span className="text-muted-foreground font-medium text-xs">@{order.username}</span>}
                     </div>
-                    <div className="text-sm text-muted-foreground flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs bg-muted px-2 py-0.5 rounded-md font-semibold text-foreground/70">#{order.id}</span>
-                      <span>•</span>
-                      <span className="font-mono text-xs">{order.telegramId}</span>
-                      <span>•</span>
-                      <span>{formatDate(order.createdAt)}</span>
+                    <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
+                      <span className="font-mono bg-black/40 px-2 py-0.5 rounded border border-white/5 font-medium text-white/80">#{order.id}</span>
+                      <span className="font-mono text-[10px] uppercase tracking-widest">{order.telegramId}</span>
+                      <span className="h-1 w-1 rounded-full bg-white/20" />
+                      <span className="font-mono">{formatDate(order.createdAt)}</span>
                     </div>
-                    <div className="flex items-center gap-3 mt-2">
-                      <div className="font-extrabold text-lg text-foreground bg-background/50 px-2.5 py-0.5 rounded-lg border border-border/50">
+                    <div className="flex items-center gap-3 mt-3">
+                      <div className="font-bold text-base text-white bg-white/5 px-2.5 py-0.5 rounded border border-white/10">
                         {formatMoney(order.amount)}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
-                        {order.stars && <span className="text-secondary-foreground bg-secondary/20 px-2 py-1 rounded-md">{order.stars} Зірок</span>}
-                        <span className="text-muted-foreground bg-muted px-2 py-1 rounded-md">{order.paymentMethod === 'privat' ? 'ПриватБанк' : order.paymentMethod === 'mono' ? 'МоноБанк' : order.paymentMethod === 'abank' ? 'АБанк' : order.paymentMethod}</span>
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider">
+                        {order.stars && <span className="text-primary bg-primary/10 border border-primary/20 px-2 py-1 rounded">{order.stars} Звезд</span>}
+                        <span className="text-muted-foreground bg-white/5 border border-white/10 px-2 py-1 rounded">{order.paymentMethod === 'privat' ? 'ПриватБанк' : order.paymentMethod === 'mono' ? 'МоноБанк' : order.paymentMethod === 'abank' ? 'АБанк' : order.paymentMethod}</span>
                       </div>
                     </div>
                   </div>
                 </div>
                 
                 <div className="flex items-center justify-between lg:justify-end gap-6 w-full lg:w-auto pl-16 lg:pl-0">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
                     {order.receiptFileId ? (
                       <Button 
                         variant="outline" 
                         size="sm" 
                         onClick={() => openReceipt(order.id)}
-                        className="bg-background shadow-sm hover:border-primary/50 hover:text-primary transition-colors font-semibold"
+                        className="bg-black/40 border-white/10 hover:border-primary/50 hover:text-primary transition-colors font-medium text-xs h-8"
                       >
-                        <ImageIcon className="h-4 w-4 mr-2" />
+                        <ImageIcon className="h-3.5 w-3.5 mr-2" />
                         Чек
                       </Button>
                     ) : (
-                      <span className="text-xs text-muted-foreground/50 font-medium px-3 py-1.5 rounded-md border border-dashed border-border">Немає чека</span>
+                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground/50 font-bold px-3 py-1.5 rounded border border-dashed border-white/10">Нет чека</span>
                     )}
                     <div className="min-w-[100px] flex justify-end">
                       {getStatusBadge(order.status)}
@@ -175,20 +173,20 @@ export default function Orders() {
                     <Button 
                       variant="outline" 
                       size="icon"
-                      className="bg-success/10 border-success/20 text-success hover:bg-success hover:text-success-foreground transition-all duration-300"
+                      className="h-9 w-9 bg-success/5 border-success/20 text-success hover:bg-success hover:text-white transition-all duration-300"
                       disabled={order.status === "confirmed" || updateOrder.isPending}
                       onClick={() => handleStatusChange(order.id, "confirmed")}
                     >
-                      <Check className="h-5 w-5" />
+                      <Check className="h-4 w-4" />
                     </Button>
                     <Button 
                       variant="outline" 
                       size="icon"
-                      className="bg-destructive/10 border-destructive/20 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-all duration-300"
+                      className="h-9 w-9 bg-destructive/5 border-destructive/20 text-destructive hover:bg-destructive hover:text-white transition-all duration-300"
                       disabled={order.status === "rejected" || updateOrder.isPending}
                       onClick={() => handleStatusChange(order.id, "rejected")}
                     >
-                      <X className="h-5 w-5" />
+                      <X className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -199,46 +197,45 @@ export default function Orders() {
       </div>
 
       <Dialog open={receiptDialogOpen} onOpenChange={setReceiptDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md bg-card/80 backdrop-blur-3xl border-white/10">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-extrabold">Чек про оплату</DialogTitle>
-            <DialogDescription className="text-base">Замовлення #{selectedOrderId}</DialogDescription>
+            <DialogTitle className="text-xl font-bold text-white">Чек об оплате</DialogTitle>
+            <DialogDescription className="text-sm font-mono mt-1">Заказ #{selectedOrderId}</DialogDescription>
           </DialogHeader>
           
           <div className="py-8 flex flex-col items-center justify-center space-y-6">
             {receiptLoading ? (
               <div className="flex flex-col items-center gap-4">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="font-medium text-muted-foreground animate-pulse">Отримання чека...</p>
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="font-mono text-xs text-muted-foreground uppercase tracking-widest animate-pulse">Запрос чека...</p>
               </div>
             ) : receiptInfo ? (
               <div className="w-full space-y-6 animate-scale-in">
-                <div className="text-center p-6 bg-muted/50 border border-border/50 rounded-2xl w-full relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
-                  <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest mb-3">Telegram File ID</p>
-                  <code className="text-sm bg-background border border-border/50 p-3 rounded-xl block break-all font-mono shadow-inner text-foreground">
+                <div className="text-center p-6 bg-black/40 border border-white/10 rounded-xl w-full relative overflow-hidden">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-3">Telegram File ID</p>
+                  <code className="text-xs bg-white/5 border border-white/10 p-3 rounded-lg block break-all font-mono text-white">
                     {receiptInfo.fileId}
                   </code>
                 </div>
-                <p className="text-sm font-medium text-muted-foreground text-center px-4">
-                  Цей файл знаходиться на серверах Telegram. Скопіюйте File ID щоб переглянути його через бота.
+                <p className="text-xs font-medium text-muted-foreground text-center px-4 leading-relaxed">
+                  Файл находится на серверах Telegram. Скопируйте File ID, чтобы просмотреть его через бота.
                 </p>
               </div>
             ) : (
-              <div className="text-center p-8 bg-destructive/5 rounded-2xl border border-destructive/10">
-                <X className="h-10 w-10 text-destructive mx-auto mb-3" />
-                <p className="font-bold text-destructive">Інформація про чек недоступна</p>
+              <div className="text-center p-8 bg-destructive/10 rounded-xl border border-destructive/20">
+                <X className="h-8 w-8 text-destructive mx-auto mb-3" />
+                <p className="font-medium text-sm text-destructive">Информация о чеке недоступна</p>
               </div>
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="ghost" onClick={() => setReceiptDialogOpen(false)} className="font-semibold">
-              Закрити
+          <DialogFooter className="gap-3 sm:gap-0">
+            <Button variant="ghost" onClick={() => setReceiptDialogOpen(false)} className="text-muted-foreground hover:text-white">
+              Закрыть
             </Button>
-            <Button onClick={copyFileId} disabled={!receiptInfo?.fileId} className="font-bold shadow-lg shadow-primary/20">
+            <Button onClick={copyFileId} disabled={!receiptInfo?.fileId} className="bg-primary text-primary-foreground font-bold hover:bg-primary/90">
               <Copy className="h-4 w-4 mr-2" />
-              Копіювати ID
+              Копировать ID
             </Button>
           </DialogFooter>
         </DialogContent>

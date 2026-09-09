@@ -1,87 +1,97 @@
 import { Link, useLocation } from "wouter"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, MessageSquareText, ShoppingCart, Star, Users, Settings, Radio } from "lucide-react"
+import { LayoutDashboard, MessageSquareText, ShoppingCart, Sparkles, Users, Settings, Radio } from "lucide-react"
 
 const navItems = [
-  { href: "/", label: "Дашборд", icon: LayoutDashboard },
-  { href: "/orders", label: "Замовлення", icon: ShoppingCart },
-  { href: "/users", label: "Користувачі", icon: Users },
-  { href: "/reviews", label: "Відгуки", icon: MessageSquareText },
-  { href: "/settings", label: "Налаштування", icon: Settings },
-  { href: "/broadcast", label: "Розсилка", icon: Radio },
+  { href: "/", label: "Обзор", icon: LayoutDashboard },
+  { href: "/orders", label: "Заказы", icon: ShoppingCart },
+  { href: "/users", label: "Клиенты", icon: Users },
+  { href: "/reviews", label: "Отзывы", icon: MessageSquareText },
+  { href: "/broadcast", label: "Рассылка", icon: Radio },
+  { href: "/settings", label: "Настройки", icon: Settings },
 ]
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation()
 
   return (
-    <div className="flex min-h-[100dvh] w-full flex-col md:flex-row bg-background text-foreground">
+    <div className="flex min-h-[100dvh] w-full flex-col md:flex-row bg-background text-foreground stellar-bg">
       {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border/50 bg-card/80 backdrop-blur-xl">
-        <div className="flex h-20 items-center px-5 border-b border-border/50">
-          <div className="flex items-center gap-3 font-sans font-extrabold tracking-tight text-xl">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-red-500 to-red-800 text-white shadow-lg shadow-red-600/25">
-              <Star className="h-6 w-6 fill-current" />
-            </span>
-            <span>
-              <span className="block text-foreground">Зірки</span>
-              <span className="block text-[10px] font-bold uppercase tracking-[0.25em] text-primary">Admin · Бот 2</span>
-            </span>
+      <aside className="hidden md:flex w-[280px] shrink-0 flex-col border-r border-white/[0.06] bg-card/20 backdrop-blur-xl relative z-20">
+        <div className="flex h-20 items-center px-8 border-b border-white/[0.06]">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-[0_0_15px_rgba(252,211,77,0.15)]">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-sans font-bold tracking-tight text-xl leading-none text-white">Звезды</span>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="text-[10px] font-mono font-medium uppercase tracking-[0.2em] text-muted-foreground">Console</span>
+                <span className="h-1 w-1 rounded-full bg-primary/50" />
+                <span className="text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-primary">Bot 02</span>
+              </div>
+            </div>
           </div>
         </div>
-        <nav className="flex-1 overflow-auto py-6 px-4">
-          <ul className="flex flex-col gap-2">
-            {navItems.map((item) => {
-              const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href))
-              return (
-                <li key={item.href}>
-                  <Link 
-                    href={item.href}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200",
-                      isActive 
-                        ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-[1.02]" 
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )}
-                  >
-                    <item.icon className="h-5 w-5" />
-                    {item.label}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
+        
+        <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-1">
+          {navItems.map((item) => {
+            const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href))
+            return (
+              <Link 
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-all duration-200 group relative",
+                  isActive 
+                    ? "text-primary bg-primary/10" 
+                    : "text-muted-foreground hover:text-white hover:bg-white/5"
+                )}
+              >
+                {isActive && (
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-1/2 bg-primary rounded-r-full shadow-[0_0_10px_rgba(252,211,77,0.5)]" />
+                )}
+                <item.icon className={cn("h-4 w-4 relative z-10", isActive ? "stroke-[2.5]" : "stroke-2")} />
+                <span className="relative z-10 tracking-wide">{item.label}</span>
+              </Link>
+            )
+          })}
         </nav>
-        <div className="p-6 border-t border-border/50 mt-auto">
-          <div className="text-xs text-muted-foreground/60 text-center font-mono font-medium tracking-wider uppercase">
-            Зірки · Бот 2
+        
+        <div className="p-6">
+          <div className="flex items-center gap-3 rounded-xl bg-black/40 p-4 border border-white/[0.06]">
+            <div className="relative flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-success"></span>
+            </div>
+            <div className="text-xs font-mono font-medium text-muted-foreground uppercase tracking-widest">System Online</div>
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background relative pb-20 md:pb-0">
-        <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-soft-light bg-[radial-gradient(circle_at_top_right,var(--color-primary),transparent_30%),radial-gradient(circle_at_bottom_left,var(--color-secondary),transparent_30%)]" />
-        <header className="relative z-20 flex h-16 items-center border-b border-border/60 bg-black/75 px-4 backdrop-blur-xl md:hidden">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-red-500 to-red-800 text-white shadow-lg shadow-red-600/20">
-              <Star className="h-5 w-5 fill-current" />
-            </span>
-            <div className="leading-none">
-              <div className="text-base font-extrabold tracking-tight">Зірки</div>
-              <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-primary">Admin · Бот 2</div>
+      <main className="flex-1 flex flex-col min-w-0 relative pb-24 md:pb-0 z-10">
+        <header className="glass-header flex h-16 items-center px-4 md:hidden sticky top-0">
+          <div className="flex items-center gap-3">
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary border border-primary/20">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div className="leading-none flex items-center gap-2">
+              <span className="text-lg font-bold tracking-tight text-white">Звезды</span>
+              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-[9px] font-mono font-bold text-primary uppercase border border-primary/20">Bot 02</span>
             </div>
           </div>
         </header>
-        <div className="flex-1 overflow-auto p-4 sm:p-6 md:p-8 relative z-10">
-          <div className="mx-auto max-w-5xl w-full animate-slide-up">
+        
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-10 z-10">
+          <div className="mx-auto max-w-6xl w-full animate-slide-up">
             {children}
           </div>
         </div>
       </main>
 
       {/* Bottom Navigation for Mobile */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-card/90 backdrop-blur-xl border-t border-border/50 pb-safe shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.05)]">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around glass-header pb-safe border-t border-white/[0.06]">
         {navItems.map((item) => {
           const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href))
           return (
@@ -89,20 +99,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center w-full py-3 px-1 gap-1 transition-all duration-200",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                "flex flex-col items-center justify-center w-full py-3 px-1 gap-1.5 transition-all duration-200 relative",
+                isActive ? "text-primary" : "text-muted-foreground hover:text-white"
               )}
             >
-              <div className={cn(
-                "p-1.5 rounded-full transition-all duration-300",
-                isActive ? "bg-primary/15 scale-110" : ""
-              )}>
-                <item.icon className={cn("h-5 w-5", isActive ? "stroke-[2.5]" : "stroke-2")} />
-              </div>
-              <span className={cn(
-                "text-[10px] font-semibold tracking-wide transition-all",
-                isActive ? "opacity-100" : "opacity-70"
-              )}>
+              {isActive && (
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-primary shadow-[0_0_10px_rgba(252,211,77,0.8)] rounded-b-full" />
+              )}
+              <item.icon className={cn("h-5 w-5", isActive ? "stroke-[2.5]" : "stroke-[1.5]")} />
+              <span className="text-[10px] font-medium tracking-wider">
                 {item.label}
               </span>
             </Link>

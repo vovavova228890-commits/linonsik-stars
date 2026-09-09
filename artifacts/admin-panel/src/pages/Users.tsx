@@ -33,11 +33,11 @@ export default function Users() {
   const handleToggleBlock = (id: number, currentStatus: boolean) => {
     updateUser.mutate({ id, data: { isBlocked: !currentStatus } }, {
       onSuccess: () => {
-        toast.success(`Користувача ${!currentStatus ? 'заблоковано' : 'розблоковано'}`);
+        toast.success(`Пользователь ${!currentStatus ? 'заблокирован' : 'разблокирован'}`);
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
       },
       onError: () => {
-        toast.error("Помилка при оновленні статусу");
+        toast.error("Ошибка при обновлении статуса");
       }
     });
   };
@@ -53,106 +53,106 @@ export default function Users() {
     
     const delta = parseInt(balanceDelta, 10);
     if (isNaN(delta)) {
-      toast.error("Введіть коректне число");
+      toast.error("Введите корректное число");
       return;
     }
 
     updateUser.mutate({ id: selectedUserId, data: { balanceDelta: delta } }, {
       onSuccess: () => {
-        toast.success(`Баланс успішно оновлено`);
+        toast.success(`Баланс успешно обновлен`);
         setBalanceDialogOpen(false);
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
       },
       onError: () => {
-        toast.error("Помилка при оновленні балансу");
+        toast.error("Ошибка при обновлении баланса");
       }
     });
   };
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">Користувачі</h1>
-          <p className="text-muted-foreground mt-2 font-medium text-base sm:text-lg">Управління базою клієнтів та балансами.</p>
+    <div className="space-y-10">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Клиенты</h1>
+          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Управление базой клиентов и балансами звезд.</p>
         </div>
         <div className="w-full md:w-80 relative group">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">
-            <Search className="h-5 w-5" />
+            <Search className="h-4 w-4" />
           </div>
           <Input 
-            placeholder="Пошук за ID, іменем, username..." 
-            className="pl-10 h-12 bg-card/60 backdrop-blur-sm border-none shadow-sm focus-visible:ring-2 focus-visible:ring-primary/50 text-base font-medium rounded-xl transition-all"
+            placeholder="Поиск по ID, имени, username..." 
+            className="pl-10 h-11 bg-black/40 border-white/10 focus-visible:ring-1 focus-visible:ring-primary focus-visible:border-primary text-sm rounded-xl transition-all text-white"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
 
-      <div className="bg-card/60 backdrop-blur-sm rounded-2xl border-none shadow-sm overflow-hidden min-h-[400px]">
+      <div className="glass-panel rounded-2xl overflow-hidden min-h-[400px]">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground space-y-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="font-medium animate-pulse">Завантаження користувачів...</p>
+            <p className="font-mono text-sm uppercase tracking-widest animate-pulse">Поиск клиентов...</p>
           </div>
         ) : usersData?.users.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-[400px] text-muted-foreground space-y-4 px-4 text-center">
-            <div className="h-16 w-16 bg-muted rounded-full flex items-center justify-center">
-              <UsersIcon className="h-8 w-8" />
+            <div className="h-16 w-16 bg-white/5 rounded-full flex items-center justify-center border border-white/10">
+              <UsersIcon className="h-8 w-8 opacity-50" />
             </div>
-            <h3 className="text-xl font-bold text-foreground">Користувачів не знайдено</h3>
-            <p>За вашим запитом немає результатів.</p>
+            <h3 className="text-lg font-bold text-white">Клиенты не найдены</h3>
+            <p className="text-sm">По вашему запросу нет результатов.</p>
           </div>
         ) : (
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-white/[0.06]">
             {usersData?.users.map((user) => (
-              <div key={user.id} className={`p-4 sm:p-5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 group ${user.isBlocked ? 'bg-destructive/5 hover:bg-destructive/10' : 'hover:bg-muted/50'}`}>
-                <div className="flex items-center gap-4 flex-1 min-w-0">
-                  <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 font-bold shadow-inner ${user.isBlocked ? 'bg-destructive/20 text-destructive' : 'bg-primary/10 text-primary'}`}>
+              <div key={user.id} className={`p-4 sm:p-5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 group ${user.isBlocked ? 'bg-destructive/5' : 'hover:bg-white/[0.02]'}`}>
+                <div className="flex items-center gap-5 flex-1 min-w-0">
+                  <div className={`h-12 w-12 rounded-xl border flex items-center justify-center shrink-0 font-bold text-sm ${user.isBlocked ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-white/5 border-white/10 text-muted-foreground'}`}>
                     {user.firstName ? user.firstName.charAt(0).toUpperCase() : "?"}
                   </div>
-                  <div className="space-y-1 min-w-0 truncate">
+                  <div className="space-y-1.5 min-w-0 truncate">
                     <div className="flex items-center gap-2 truncate">
-                      <span className="font-bold text-foreground text-lg truncate">{user.firstName} {user.lastName}</span>
-                      {user.username && <span className="text-muted-foreground font-medium truncate">@{user.username}</span>}
+                      <span className={`font-bold text-base truncate ${user.isBlocked ? 'text-destructive/80' : 'text-white'}`}>{user.firstName} {user.lastName}</span>
+                      {user.username && <span className="text-muted-foreground font-medium text-xs truncate">@{user.username}</span>}
                     </div>
-                    <div className="text-sm text-muted-foreground flex items-center gap-2">
-                      <span className="font-mono text-xs bg-background/50 px-2 py-0.5 rounded border border-border/50 font-semibold">{user.telegramId}</span>
-                      <span>•</span>
-                      <span>{formatDate(user.createdAt)}</span>
+                    <div className="text-xs text-muted-foreground flex items-center gap-3">
+                      <span className="font-mono bg-black/40 px-2 py-0.5 rounded border border-white/5 font-medium">{user.telegramId}</span>
+                      <span className="h-1 w-1 rounded-full bg-white/20" />
+                      <span className="font-mono">{formatDate(user.createdAt)}</span>
                     </div>
                   </div>
                 </div>
                 
                 <div className="flex items-center justify-between sm:justify-end gap-6 sm:w-auto w-full pl-16 sm:pl-0">
-                  <div className="flex flex-col items-start sm:items-end gap-1">
-                    <Badge variant="outline" className={`font-mono font-bold text-sm px-2.5 py-1 ${user.balance > 0 ? 'bg-secondary/10 text-secondary-foreground border-secondary/30' : 'bg-muted text-muted-foreground border-border'}`}>
-                      {user.balance} Зірок
+                  <div className="flex flex-col items-start sm:items-end gap-1.5">
+                    <Badge variant="outline" className={`font-mono font-bold text-xs px-2.5 py-1 ${user.balance > 0 ? 'bg-primary/10 text-primary border-primary/20' : 'bg-white/5 text-muted-foreground border-white/10'}`}>
+                      {user.balance} Звезд
                     </Badge>
                     {user.isBlocked ? (
-                      <span className="text-xs font-bold text-destructive tracking-wider uppercase">Заблоковано</span>
+                      <span className="text-[10px] font-bold text-destructive tracking-widest uppercase">Заблокирован</span>
                     ) : (
-                      <span className="text-xs font-bold text-success tracking-wider uppercase">Активний</span>
+                      <span className="text-[10px] font-bold text-success/80 tracking-widest uppercase">Активен</span>
                     )}
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <Button 
                       variant="outline" 
                       size="icon"
-                      className="bg-background shadow-sm hover:border-primary hover:text-primary transition-all duration-300 h-10 w-10"
+                      className="bg-black/40 border-white/10 hover:border-primary/50 hover:text-primary transition-all duration-300 h-9 w-9"
                       onClick={() => openBalanceDialog(user.id)}
-                      title="Змінити баланс"
+                      title="Изменить баланс"
                     >
-                      <Wallet className="h-5 w-5" />
+                      <Wallet className="h-4 w-4" />
                     </Button>
                     <Button 
-                      variant={user.isBlocked ? "outline" : "outline"} 
+                      variant="outline" 
                       size="icon"
-                      className={`shadow-sm transition-all duration-300 h-10 w-10 ${user.isBlocked ? 'bg-success/10 border-success/20 text-success hover:bg-success hover:text-success-foreground' : 'bg-destructive/10 border-destructive/20 text-destructive hover:bg-destructive hover:text-destructive-foreground'}`}
+                      className={`h-9 w-9 transition-all duration-300 ${user.isBlocked ? 'bg-success/5 border-success/20 text-success hover:bg-success hover:text-white' : 'bg-destructive/5 border-destructive/20 text-destructive hover:bg-destructive hover:text-white'}`}
                       onClick={() => handleToggleBlock(user.id, user.isBlocked)}
-                      title={user.isBlocked ? "Розблокувати" : "Заблокувати"}
+                      title={user.isBlocked ? "Разблокировать" : "Заблокировать"}
                     >
-                      {user.isBlocked ? <Unlock className="h-5 w-5" /> : <Ban className="h-5 w-5" />}
+                      {user.isBlocked ? <Unlock className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
                     </Button>
                   </div>
                 </div>
@@ -163,40 +163,38 @@ export default function Users() {
       </div>
 
       <Dialog open={balanceDialogOpen} onOpenChange={setBalanceDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md bg-card/80 backdrop-blur-3xl border-white/10">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-extrabold">Зміна балансу</DialogTitle>
-            <DialogDescription className="text-base">Введіть суму на яку змінити баланс (може бути від'ємною).</DialogDescription>
+            <DialogTitle className="text-xl font-bold text-white">Изменение баланса</DialogTitle>
+            <DialogDescription className="text-sm">Введите сумму (Звезд) для изменения баланса. Можно использовать отрицательные значения.</DialogDescription>
           </DialogHeader>
           
           <div className="py-6 space-y-6">
             <div className="space-y-3">
-              <Label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Сума (Зірок)</Label>
-              <div className="relative">
-                <Input 
-                  type="number" 
-                  placeholder="Наприклад: 50 або -10" 
-                  value={balanceDelta}
-                  onChange={(e) => setBalanceDelta(e.target.value)}
-                  className="h-14 text-xl font-mono font-bold pl-4 shadow-inner bg-muted/50 border-border focus-visible:ring-primary"
-                  autoFocus
-                />
-              </div>
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Сумма</Label>
+              <Input 
+                type="number" 
+                placeholder="Например: 50 или -10" 
+                value={balanceDelta}
+                onChange={(e) => setBalanceDelta(e.target.value)}
+                className="h-12 text-lg font-mono font-bold pl-4 bg-black/40 border-white/10 focus-visible:ring-primary text-white"
+                autoFocus
+              />
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" className="flex-1 font-bold" onClick={() => setBalanceDelta("10")}>+10</Button>
-              <Button type="button" variant="outline" className="flex-1 font-bold" onClick={() => setBalanceDelta("50")}>+50</Button>
-              <Button type="button" variant="outline" className="flex-1 font-bold" onClick={() => setBalanceDelta("100")}>+100</Button>
+              <Button type="button" variant="outline" className="flex-1 font-mono font-bold border-white/10 hover:bg-white/5" onClick={() => setBalanceDelta("10")}>+10</Button>
+              <Button type="button" variant="outline" className="flex-1 font-mono font-bold border-white/10 hover:bg-white/5" onClick={() => setBalanceDelta("50")}>+50</Button>
+              <Button type="button" variant="outline" className="flex-1 font-mono font-bold border-white/10 hover:bg-white/5" onClick={() => setBalanceDelta("100")}>+100</Button>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="ghost" onClick={() => setBalanceDialogOpen(false)} className="font-semibold">
-              Скасувати
+          <DialogFooter className="gap-3 sm:gap-0">
+            <Button variant="ghost" onClick={() => setBalanceDialogOpen(false)} className="text-muted-foreground hover:text-white">
+              Отмена
             </Button>
-            <Button onClick={handleAddBalance} disabled={!balanceDelta || updateUser.isPending} className="font-bold shadow-lg shadow-primary/20">
+            <Button onClick={handleAddBalance} disabled={!balanceDelta || updateUser.isPending} className="bg-primary text-primary-foreground font-bold hover:bg-primary/90">
               {updateUser.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Wallet className="h-4 w-4 mr-2" />}
-              Зберегти
+              Сохранить
             </Button>
           </DialogFooter>
         </DialogContent>

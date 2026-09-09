@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -34,52 +34,51 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --animate-fade-in: fade-in 0.3s ease-out;
-  --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-scale-in: scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-in: fade-in 0.4s ease-out;
+  --animate-slide-up: slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-scale-in: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
   color-scheme: dark;
   
-  /* High-contrast black and red admin theme */
-  --background: 0 0% 4%;
-  --foreground: 0 0% 96%;
+  --background: 230 25% 4%;
+  --foreground: 220 15% 95%;
   
-  --card: 0 0% 8%;
-  --card-foreground: 0 0% 96%;
+  --card: 230 20% 7%;
+  --card-foreground: 220 15% 95%;
   
-  --popover: 0 0% 9%;
-  --popover-foreground: 0 0% 96%;
+  --popover: 230 20% 7%;
+  --popover-foreground: 220 15% 95%;
   
-  --primary: 0 84% 56%;
-  --primary-foreground: 0 0% 100%;
+  --primary: 43 96% 56%;
+  --primary-foreground: 230 25% 4%;
   
-  --secondary: 8 90% 55%;
-  --secondary-foreground: 0 0% 100%;
+  --secondary: 230 15% 15%;
+  --secondary-foreground: 220 15% 95%;
   
-  --muted: 0 0% 14%;
-  --muted-foreground: 0 0% 63%;
+  --muted: 230 15% 12%;
+  --muted-foreground: 220 10% 60%;
   
-  --accent: 0 55% 16%;
-  --accent-foreground: 0 85% 72%;
+  --accent: 230 15% 15%;
+  --accent-foreground: 43 96% 56%;
   
-  --destructive: 0 84% 56%;
+  --destructive: 350 85% 60%;
   --destructive-foreground: 0 0% 100%;
   
-  --success: 152 76% 41%;
-  --success-foreground: 210 100% 99%;
+  --success: 150 65% 45%;
+  --success-foreground: 0 0% 100%;
 
-  --warning: 22 92% 54%;
+  --warning: 35 90% 55%;
   --warning-foreground: 0 0% 100%;
 
-  --border: 0 18% 20%;
-  --input: 0 18% 20%;
-  --ring: 0 84% 56%;
+  --border: 230 15% 14%;
+  --input: 230 15% 14%;
+  --ring: 43 96% 56%;
 
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
-  --app-font-mono: 'Space Mono', monospace;
-  --radius: 1rem;
+  --app-font-mono: 'JetBrains Mono', monospace;
+  --radius: 0.5rem;
 }
 
 @keyframes fade-in {
@@ -88,12 +87,12 @@
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(16px); }
+  from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes scale-in {
-  from { opacity: 0; transform: scale(0.95); }
+  from { opacity: 0; transform: scale(0.97); }
   to { opacity: 1; transform: scale(1); }
 }
 
@@ -102,10 +101,9 @@
     @apply border-border;
   }
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans antialiased bg-background text-foreground selection:bg-primary/30;
   }
   
-  /* Scrollbar hide for Mini App feel */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -114,9 +112,23 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-muted-foreground/20 rounded-full;
+    @apply bg-white/10 rounded-full;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/40;
+    @apply bg-white/20;
   }
+}
+
+.stellar-bg {
+  background: 
+    radial-gradient(circle at 10% 0%, hsl(43 96% 56% / 0.03) 0%, transparent 40%),
+    radial-gradient(circle at 90% 100%, hsl(258 90% 66% / 0.03) 0%, transparent 40%);
+}
+
+.glass-panel {
+  @apply bg-card/40 backdrop-blur-2xl border border-white/[0.06] shadow-[0_8px_32px_0_rgba(0,0,0,0.3)];
+}
+
+.glass-header {
+  @apply bg-background/60 backdrop-blur-2xl border-b border-white/[0.06] z-40;
 }
