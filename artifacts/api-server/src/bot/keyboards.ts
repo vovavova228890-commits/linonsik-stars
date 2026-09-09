@@ -5,11 +5,9 @@ let customMenuButtonLabels: string[] = [];
 
 function adminMiniAppUrl(adminId: number): string | null {
   const configuredMiniAppUrl = process.env.ADMIN_MINI_APP_URL?.trim();
-  const domain = (process.env.REPLIT_DOMAINS ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .find(Boolean);
-  const baseUrl = configuredMiniAppUrl || (domain ? `https://${domain}/admin/` : "");
+  // Telegram must receive the stable production URL. A .replit.dev preview
+  // can show Replit's access page instead of the Mini App to end users.
+  const baseUrl = configuredMiniAppUrl || "https://payment-bot-vovavova228890.replit.app/admin/";
   if (!baseUrl) return null;
   const separator = baseUrl.includes("?") ? "&" : "?";
   return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
@@ -17,11 +15,7 @@ function adminMiniAppUrl(adminId: number): string | null {
 
 function publicMiniAppUrl(): string | null {
   const configuredMiniAppUrl = process.env.USER_MINI_APP_URL?.trim();
-  const domain = (process.env.REPLIT_DOMAINS ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .find(Boolean);
-  return configuredMiniAppUrl || (domain ? `https://${domain}/admin/shop/` : null);
+  return configuredMiniAppUrl || "https://payment-bot-vovavova228890.replit.app/admin/shop/";
 }
 
 export function setCustomMenuButtonLabels(labels: string[]) {
