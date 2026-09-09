@@ -843,9 +843,11 @@ async function handleMessage(msg: TelegramBot.Message) {
   // ── Main menu buttons ──────────────────────────────────────────────────────
   if (text === "⭐ Купити Stars") {
     clearState(chatId);
-    await bot.sendMessage(chatId, "⭐ Для кого купуємо Telegram Stars?", {
-      reply_markup: forWhomKeyboard(),
-    });
+    await bot.sendMessage(
+      chatId,
+      "⭐ <b>КУПІВЛЯ TELEGRAM STARS</b>\n\n✨ Швидке поповнення від <b>50 Stars</b>\n🎁 Можна купити собі або подарувати другу\n💳 Оплата через український банк\n🔎 Кожен чек перевіряє адміністратор\n\n👇 <b>Для кого оформлюємо Stars?</b>",
+      { parse_mode: "HTML", reply_markup: forWhomKeyboard() },
+    );
     return;
   }
 
@@ -869,7 +871,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     }
     await bot.sendMessage(
       chatId,
-      "💎 <b>Telegram Premium</b>\n\nОберіть термін підписки:",
+      "💎 <b>TELEGRAM PREMIUM</b>\n\n🚀 Швидше завантаження та більші файли\n✨ Ексклюзивні реакції, стікери й оформлення\n🎙 Розшифровка голосових повідомлень\n⭐ Підтримка улюблених каналів\n\n👇 <b>Оберіть термін підписки:</b>",
       { parse_mode: "HTML", reply_markup: premiumKeyboard(p1, p3, p6, p12) }
     );
     return;
@@ -879,7 +881,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     clearState(chatId);
     await bot.sendMessage(
       chatId,
-      "📊 <b>Калькулятор</b>\n\nОберіть напрямок розрахунку:",
+      "📊 <b>РОЗУМНИЙ КАЛЬКУЛЯТОР</b>\n\nДізнайтеся точну вартість покупки за кілька секунд.\n\n⭐ <b>Stars → гривні</b> — скільки коштує потрібна кількість\n💰 <b>Гривні → Stars</b> — скільки Stars можна придбати\n\n👇 Оберіть напрямок:",
       { parse_mode: "HTML", reply_markup: calculatorModeKeyboard() },
     );
     return;
@@ -893,9 +895,9 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(
       chatId,
       link
-        ? "💬 Відгуки наших клієнтів:"
+        ? "💬 <b>ВІДГУКИ ПОКУПЦІВ</b>\n\n⭐ Тут зібрані реальні відгуки після підтверджених покупок.\n📸 Клієнти можуть додати фото та коментар.\n🎁 За схвалений відгук нараховується <b>+1 бонусна Star</b>.\n\n👇 Перегляньте, що кажуть наші покупці:"
         : "💬 Канал відгуків ще не налаштовано. Зверніться до адміністратора.",
-      { reply_markup: link ? reviewsKeyboard(link) : mainMenuKeyboard() }
+      { parse_mode: "HTML", reply_markup: link ? reviewsKeyboard(link) : mainMenuKeyboard() }
     );
     return;
   }
@@ -905,8 +907,8 @@ async function handleMessage(msg: TelegramBot.Message) {
     setState(chatId, "await_support_message", {});
     await bot.sendMessage(
       chatId,
-      "🛎 Напишіть ваше питання або повідомлення, і адміністратор відповість вам:",
-      { reply_markup: cancelKeyboard() }
+      "🛎 <b>СЛУЖБА ПІДТРИМКИ</b>\n\nМи допоможемо з оплатою, замовленням, Stars або Premium.\n\n📝 Опишіть ситуацію одним повідомленням\n📋 Якщо питання про покупку — вкажіть номер замовлення\n🔐 Нікому не надсилайте пароль або код входу Telegram\n\n👇 Напишіть ваше питання:",
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
     );
     return;
   }
@@ -917,7 +919,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     const confirmed = orders.filter((o) => o.status === "confirmed").length;
     await bot.sendMessage(
       chatId,
-      `🌟 <b>ВАШ ПРОФІЛЬ</b>\n\n🟢 Статус бота: <b>онлайн 24/7</b>\n🆔 Telegram ID: <code>${user.telegramId}</code>\n👤 Ім'я: <b>${user.firstName}</b>\n🎁 Бонусний баланс: <b>${user.balance} ⭐️</b>\n📦 Замовлень: <b>${orders.length}</b>\n✅ Підтверджено: <b>${confirmed}</b>\n\n${Number(user.balance) >= 50 ? "🎉 Доступне виведення бонусів від 50 ⭐️" : "💫 Накопичте 50 ⭐️ для виведення бонусів"}`,
+      `🌟 <b>ВАШ ПРОФІЛЬ</b>\n\n🟢 Сервіс: <b>онлайн 24/7</b>\n🆔 Telegram ID: <code>${user.telegramId}</code>\n👤 Ім'я: <b>${user.firstName}</b>\n\n<b>ВАША АКТИВНІСТЬ</b>\n📦 Усього замовлень: <b>${orders.length}</b>\n✅ Успішних покупок: <b>${confirmed}</b>\n🎁 Бонусний баланс: <b>${user.balance} ⭐️</b>\n\n${Number(user.balance) >= 50 ? "🎉 <b>Вітаємо!</b> Вам уже доступне виведення бонусів." : `💫 До виведення бонусів залишилося: <b>${Math.max(0, 50 - Number(user.balance))} ⭐️</b>`}`,
       {
         parse_mode: "HTML",
         reply_markup: Number(user.balance) > 0 ? bonusProfileKeyboard(Number(user.balance)) : undefined,
@@ -930,7 +932,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     const rate = parseFloat(await getSetting("sellRate"));
     await bot.sendMessage(
       chatId,
-      `🦊 <b>Продати Stars</b>\n\nМи купуємо зірки за курсом <b>${rate} грн/зірка</b>.\n\nДля продажу зв'яжіться з адміністратором.`,
+      `🦊 <b>ПРОДАТИ TELEGRAM STARS</b>\n\n💰 Поточний курс викупу: <b>${rate} грн за 1 Star</b>\n🧮 100 Stars = <b>${(rate * 100).toFixed(2)} грн</b>\n⚡ Заявку перевіряє адміністратор\n🏦 Виплата надходить на узгоджену банківську картку\n\nЩоб оформити продаж, відкрийте <b>«🛎 Служба підтримки»</b> і напишіть кількість Stars.`,
       { parse_mode: "HTML", reply_markup: mainMenuKeyboard() }
     );
     return;

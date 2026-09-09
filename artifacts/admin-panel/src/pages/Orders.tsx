@@ -121,7 +121,7 @@ export default function Orders() {
         ) : (
           <div className="divide-y divide-white/[0.06]">
             {ordersData?.orders.map((order) => (
-              <div key={order.id} className="p-4 sm:p-6 hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-6 group">
+              <div key={order.id} className="p-3 min-[380px]:p-4 sm:p-6 hover:bg-white/[0.02] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6 group">
                 <div className="flex items-start gap-5 flex-1">
                   <div className="h-12 w-12 rounded-xl bg-white/5 border border-white/10 text-muted-foreground flex items-center justify-center shrink-0 font-bold">
                     {order.firstName ? order.firstName.charAt(0).toUpperCase() : "?"}
@@ -149,8 +149,8 @@ export default function Orders() {
                   </div>
                 </div>
                 
-                <div className="flex items-center justify-between lg:justify-end gap-6 w-full lg:w-auto pl-16 lg:pl-0">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between lg:justify-end gap-3 lg:gap-6 w-full lg:w-auto sm:pl-16 lg:pl-0">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                     {order.receiptFileId ? (
                       <Button 
                         variant="outline" 

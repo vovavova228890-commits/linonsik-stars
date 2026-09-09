@@ -121,8 +121,9 @@
 
 .stellar-bg {
   background: 
-    radial-gradient(circle at 10% 0%, hsl(43 96% 56% / 0.03) 0%, transparent 40%),
-    radial-gradient(circle at 90% 100%, hsl(258 90% 66% / 0.03) 0%, transparent 40%);
+    radial-gradient(circle at 10% 0%, hsl(43 96% 56% / 0.08) 0%, transparent 38%),
+    radial-gradient(circle at 90% 100%, hsl(258 90% 66% / 0.08) 0%, transparent 42%),
+    linear-gradient(145deg, hsl(230 25% 4%), hsl(240 25% 5%));
 }
 
 .glass-panel {
@@ -161,3 +162,45 @@
 .rank-gold { @apply border-primary/30 bg-primary/10 text-primary; }
 .rank-platinum { @apply border-cyan-300/30 bg-cyan-300/10 text-cyan-200; }
 .rank-vip { @apply border-violet-300/30 bg-gradient-to-r from-violet-500/15 to-primary/15 text-violet-200; }
+
+.ambient-orb {
+  position: fixed;
+  width: min(42vw, 540px);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: .11;
+  animation: orb-drift 12s ease-in-out infinite alternate;
+}
+.ambient-orb-gold {
+  top: -24%;
+  right: 8%;
+  background: hsl(43 96% 56%);
+}
+.ambient-orb-violet {
+  bottom: -30%;
+  left: 18%;
+  background: hsl(258 90% 66%);
+  animation-delay: -5s;
+}
+.mobile-nav {
+  scrollbar-width: none;
+  padding-bottom: max(env(safe-area-inset-bottom), 4px);
+}
+.mobile-nav::-webkit-scrollbar { display: none; }
+
+@keyframes orb-drift {
+  from { transform: translate3d(-2%, -2%, 0) scale(.95); }
+  to { transform: translate3d(4%, 4%, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb { animation: none; }
+}
+
+@media (max-width: 379px) {
+  .customer-stat { padding: .55rem; }
+  .customer-stat strong { font-size: .68rem; }
+}
