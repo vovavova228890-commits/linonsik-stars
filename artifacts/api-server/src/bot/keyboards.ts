@@ -13,11 +13,6 @@ function adminMiniAppUrl(adminId: number): string | null {
   return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
 }
 
-function publicMiniAppUrl(): string | null {
-  const configuredMiniAppUrl = process.env.USER_MINI_APP_URL?.trim();
-  return configuredMiniAppUrl || "https://payment-bot-vovavova228890.replit.app/admin/shop/";
-}
-
 export function setCustomMenuButtonLabels(labels: string[]) {
   customMenuButtonLabels = labels.slice(0, 12);
 }
@@ -125,11 +120,6 @@ export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboar
   return url
     ? { inline_keyboard: [[{ text: "⭐ Відкрити «Зірки»", web_app: { url } }]] }
     : null;
-};
-
-export const userMiniAppKeyboard = (): TelegramBot.InlineKeyboardMarkup | null => {
-  const url = publicMiniAppUrl();
-  return url ? { inline_keyboard: [[{ text: "✨ Відкрити магазин Stars", web_app: { url } }]] } : null;
 };
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
