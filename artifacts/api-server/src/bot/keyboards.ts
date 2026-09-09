@@ -20,6 +20,7 @@ function adminMiniAppUrl(adminId: number): string | null {
   const baseUrl = configuredMiniAppUrl
     || (isProduction ? "https://payment-bot-vovavova228890.replit.app/admin/" : devUrl);
   if (!baseUrl) return null;
+  if (!isProduction) return baseUrl;
   const separator = baseUrl.includes("?") ? "&" : "?";
   return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
 }
