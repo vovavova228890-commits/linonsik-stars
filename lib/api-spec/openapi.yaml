@@ -135,7 +135,7 @@ paths:
     patch:
       operationId: updateUser
       tags: [admin]
-      summary: Update user (block/unblock, add balance)
+       summary: Update user (block/unblock, bonus balance, leaderboard visibility)
       parameters:
         - name: id
           in: path
@@ -493,7 +493,7 @@ components:
 
     BotUser:
       type: object
-      required: [id, telegramId, firstName, balance, isBlocked, createdAt, updatedAt, totalOrders, confirmedOrders, totalSpent, purchasedStars]
+       required: [id, telegramId, firstName, balance, isBlocked, isLeaderboardHidden, createdAt, updatedAt, totalOrders, confirmedOrders, totalSpent, purchasedStars]
       properties:
         id:
           type: integer
@@ -508,6 +508,8 @@ components:
         balance:
           type: number
         isBlocked:
+          type: boolean
+        isLeaderboardHidden:
           type: boolean
         createdAt:
           type: string
@@ -531,6 +533,8 @@ components:
           type: ["boolean", "null"]
         balanceDelta:
           type: ["number", "null"]
+        isLeaderboardHidden:
+          type: ["boolean", "null"]
 
     UsersResponse:
       type: object

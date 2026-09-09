@@ -221,7 +221,11 @@ router.get("/users", async (req, res): Promise<void> => {
 router.patch("/users/:id", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params["id"]) ? req.params["id"][0] : req.params["id"];
   const id = parseInt(raw, 10);
-  const { isBlocked, balanceDelta } = req.body as { isBlocked?: boolean; balanceDelta?: number };
+  const { isBlocked, balanceDelta, isLeaderboardHidden } = req.body as {
+    isBlocked?: boolean;
+    balanceDelta?: number;
+    isLeaderboardHidden?: boolean;
+  };
 
   const existing = await db.select().from(botUsersTable).where(eq(botUsersTable.id, id)).limit(1);
   if (existing.length === 0) {
@@ -231,6 +235,7 @@ router.patch("/users/:id", async (req, res): Promise<void> => {
 
   const updates: Partial<typeof botUsersTable.$inferInsert> = {};
   if (isBlocked !== undefined) updates.isBlocked = isBlocked;
+  if (isLeaderboardHidden !== undefined) updates.isLeaderboardHidden = isLeaderboardHidden;
   if (balanceDelta !== undefined) {
     const newBalance = parseFloat(String(existing[0].balance)) + balanceDelta;
     updates.balance = String(Math.max(0, newBalance));

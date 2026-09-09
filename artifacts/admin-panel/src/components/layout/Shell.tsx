@@ -1,11 +1,13 @@
 import { Link, useLocation } from "wouter"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, MessageSquareText, ShoppingCart, Sparkles, Users, Settings, Radio } from "lucide-react"
+import { LayoutDashboard, MessageSquareText, ShoppingCart, Sparkles, Users, Settings, Radio, Trophy, Store } from "lucide-react"
 
 const navItems = [
   { href: "/", label: "Обзор", icon: LayoutDashboard },
   { href: "/orders", label: "Заказы", icon: ShoppingCart },
   { href: "/users", label: "Клиенты", icon: Users },
+  { href: "/leaderboard", label: "Лидерборд", icon: Trophy },
+  { href: "/shop", label: "Mini App", icon: Store },
   { href: "/reviews", label: "Отзывы", icon: MessageSquareText },
   { href: "/broadcast", label: "Рассылка", icon: Radio },
   { href: "/settings", label: "Настройки", icon: Settings },

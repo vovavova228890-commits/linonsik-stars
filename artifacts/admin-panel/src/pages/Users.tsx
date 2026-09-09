@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
-import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays } from "lucide-react";
+import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays, Eye, EyeOff } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 
 type Rank = {
@@ -63,6 +63,18 @@ export default function Users() {
       },
       onError: () => {
         toast.error("Ошибка при обновлении статуса");
+      }
+    });
+  };
+
+  const handleToggleLeaderboard = (id: number, currentStatus: boolean) => {
+    updateUser.mutate({ id, data: { isLeaderboardHidden: !currentStatus } }, {
+      onSuccess: () => {
+        toast.success(!currentStatus ? "Пользователь убран из лидерборда" : "Пользователь возвращён в лидерборд");
+        queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      },
+      onError: () => {
+        toast.error("Ошибка при обновлении лидерборда");
       }
     });
   };
@@ -147,7 +159,8 @@ export default function Users() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-bold text-white truncate">{user.firstName} {user.lastName}</h3>
-                      <Badge variant="outline" className={`rank-badge ${rank.className}`}>{rank.icon} {rank.label}</Badge>
+                       <Badge variant="outline" className={`rank-badge ${rank.className}`}>{rank.icon} {rank.label}</Badge>
+                       {user.isLeaderboardHidden && <Badge variant="outline" className="border-warning/30 text-warning">Скрыт из рейтинга</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 truncate">{user.username ? `@${user.username}` : "Без username"} · ID {user.telegramId}</p>
                     <div className="flex items-center gap-2 mt-2 text-[11px] font-semibold text-muted-foreground">
@@ -171,11 +184,24 @@ export default function Users() {
                   <span className="text-[10px] uppercase tracking-widest text-muted-foreground">В боте с {formatDate(user.createdAt)}</span>
                   <div className="flex gap-2 shrink-0">
                     <Button 
+                      variant="outline"
+                      size="icon"
+                      className={`h-9 w-9 transition-all duration-300 ${user.isLeaderboardHidden ? 'bg-success/5 border-success/20 text-success hover:bg-success hover:text-white' : 'bg-warning/5 border-warning/20 text-warning hover:bg-warning hover:text-black'}`}
+                      onClick={() => handleToggleLeaderboard(user.id, user.isLeaderboardHidden)}
+                      title={user.isLeaderboardHidden ? "Вернуть в лидерборд" : "Убрать из лидерборда"}
+                      aria-label={user.isLeaderboardHidden ? "Вернуть в лидерборд" : "Убрать из лидерборда"}
+                      disabled={updateUser.isPending}
+                    >
+                      {user.isLeaderboardHidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </Button>
+                    <Button 
                       variant="outline" 
                       size="icon"
                       className="bg-black/40 border-white/10 hover:border-primary/50 hover:text-primary transition-all duration-300 h-9 w-9"
                       onClick={() => openBalanceDialog(user.id)}
                       title="Изменить баланс"
+                      aria-label="Изменить бонусный баланс"
+                      disabled={updateUser.isPending}
                     >
                       <Wallet className="h-4 w-4" />
                     </Button>
@@ -185,6 +211,8 @@ export default function Users() {
                       className={`h-9 w-9 transition-all duration-300 ${user.isBlocked ? 'bg-success/5 border-success/20 text-success hover:bg-success hover:text-white' : 'bg-destructive/5 border-destructive/20 text-destructive hover:bg-destructive hover:text-white'}`}
                       onClick={() => handleToggleBlock(user.id, user.isBlocked)}
                       title={user.isBlocked ? "Разблокировать" : "Заблокировать"}
+                      aria-label={user.isBlocked ? "Разблокировать" : "Заблокировать"}
+                      disabled={updateUser.isPending}
                     >
                       {user.isBlocked ? <Unlock className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
                     </Button>
@@ -199,13 +227,13 @@ export default function Users() {
       <Dialog open={balanceDialogOpen} onOpenChange={setBalanceDialogOpen}>
         <DialogContent className="sm:max-w-md bg-card/80 backdrop-blur-3xl border-white/10">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-white">Изменение баланса</DialogTitle>
-            <DialogDescription className="text-sm">Введите сумму (Звезд) для изменения баланса. Можно использовать отрицательные значения.</DialogDescription>
+            <DialogTitle className="text-xl font-bold text-white">Бонусный баланс</DialogTitle>
+            <DialogDescription className="text-sm">Добавьте или снимите бонусные Stars. Для снятия введите отрицательное число.</DialogDescription>
           </DialogHeader>
           
           <div className="py-6 space-y-6">
             <div className="space-y-3">
-              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Сумма</Label>
+              <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Изменение, ⭐</Label>
               <Input 
                 type="number" 
                 placeholder="Например: 50 или -10" 

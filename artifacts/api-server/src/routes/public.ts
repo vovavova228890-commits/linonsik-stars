@@ -14,6 +14,7 @@ router.get("/catalog", async (_req, res): Promise<void> => {
 
   const confirmedOrders = orders.filter((order) => order.status === "confirmed");
   const leaderboard = users
+    .filter((user) => !user.isLeaderboardHidden)
     .map((user) => {
       const purchases = confirmedOrders.filter((order) => order.userId === user.id);
       const spent = purchases.reduce((sum, order) => sum + parseFloat(String(order.amount)), 0);

@@ -11,6 +11,7 @@ import Broadcast from '@/pages/Broadcast';
 import Reviews from '@/pages/Reviews';
 import NotFound from '@/pages/not-found';
 import UserShop from '@/pages/UserShop';
+import Leaderboard from '@/pages/Leaderboard';
 
 const queryClient = new QueryClient();
 
@@ -24,6 +25,7 @@ function Router() {
         <Route path="/" component={Dashboard} />
         <Route path="/orders" component={Orders} />
         <Route path="/users" component={Users} />
+        <Route path="/leaderboard" component={Leaderboard} />
         <Route path="/settings" component={Settings} />
         <Route path="/broadcast" component={Broadcast} />
         <Route path="/reviews" component={Reviews} />
