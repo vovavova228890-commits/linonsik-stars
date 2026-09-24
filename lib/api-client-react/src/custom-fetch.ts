@@ -72,6 +72,21 @@ function applyBaseUrl(input: RequestInfo | URL): RequestInfo | URL {
   return new Request(absolute, input as Request);
 }
 
+function applyAdminApiInstance(input: RequestInfo | URL): RequestInfo | URL {
+  if (typeof window === "undefined") return input;
+  const botInstance =
+    new URLSearchParams(window.location.search).get("bot") ??
+    window.sessionStorage.getItem("admin_bot_instance");
+  if (botInstance !== "primary") return input;
+
+  const url = resolveUrl(input);
+  const primaryUrl = url.replace(/^\/api-second(?=\/|$)/, "/api");
+  if (primaryUrl === url) return input;
+  if (typeof input === "string") return primaryUrl;
+  if (isUrl(input)) return new URL(primaryUrl, window.location.origin);
+  return input;
+}
+
 function resolveUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") return input;
   if (isUrl(input)) return input.toString();
@@ -326,6 +341,7 @@ export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
 ): Promise<T> {
+  input = applyAdminApiInstance(input);
   input = applyBaseUrl(input);
   const { responseType = "auto", headers: headersInit, ...init } = options;
 

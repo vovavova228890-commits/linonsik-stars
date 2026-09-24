@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getGetPublicCatalogQueryKey, useGetPublicCatalog } from "@workspace/api-client-react";
 import { ArrowRight, Award, Crown, Gem, Gift, Medal, Rocket, ShieldCheck, Sparkles, Star, Trophy, Wallet, Zap } from "lucide-react";
+import { currentBotLabel, isPrimaryBotContext } from "@/lib/bot-context";
 
 type TelegramBridge = {
   sendData?: (data: string) => void;
@@ -29,7 +30,7 @@ export default function UserShop() {
 
   const action = (name: string, value?: number) => {
     if (sendToBot(name, value)) return;
-    setNotice("Откройте эту страницу через кнопку второго Telegram-бота — тогда оформление продолжится прямо в чате.");
+    setNotice(`Откройте эту страницу через кнопку ${isPrimaryBotContext() ? "первого" : "второго"} Telegram-бота — тогда оформление продолжится прямо в чате.`);
   };
 
   const rewards = [
@@ -45,7 +46,7 @@ export default function UserShop() {
       <header className="shop-header">
         <div className="shop-brand-mark"><Sparkles /></div>
         <div>
-          <p className="shop-kicker">STAR MARKET · BOT 02</p>
+          <p className="shop-kicker">STAR MARKET · {currentBotLabel().toUpperCase()}</p>
           <h1>Звезды</h1>
         </div>
         <div className="shop-online"><span /> Онлайн</div>

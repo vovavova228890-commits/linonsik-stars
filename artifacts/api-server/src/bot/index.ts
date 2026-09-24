@@ -18,7 +18,6 @@ import {
   paymentKeyboard,
   orderActionsKeyboard,
   adminMenuKeyboard,
-  adminMiniAppKeyboard,
   cancelKeyboard,
   supportReplyKeyboard,
   reviewsKeyboard,
@@ -414,16 +413,8 @@ bot.onText(/\/admin/, async (msg) => {
   clearState(chatId);
   await bot.sendMessage(chatId, "🛡 <b>АДМІН-ПАНЕЛЬ</b>\n\nОберіть потрібний розділ нижче:", {
     parse_mode: "HTML",
-    reply_markup: adminMenuKeyboard(),
+    reply_markup: adminMenuKeyboard(chatId),
   });
-  const miniAppKeyboard = BOT_INSTANCE === "second" ? adminMiniAppKeyboard(chatId) : null;
-  if (miniAppKeyboard) {
-    await bot.sendMessage(
-      chatId,
-      "⭐ <b>Зірки · Admin</b>\n\nВідкрийте панель керування замовленнями, користувачами та відгуками.",
-      { parse_mode: "HTML", reply_markup: miniAppKeyboard },
-    );
-  }
 });
 
 // ─── Main message handler ─────────────────────────────────────────────────────
@@ -452,7 +443,7 @@ async function handleMessage(msg: TelegramBot.Message) {
   if (text === "❌ Скасувати" || text === "🚪 Вийти") {
     clearState(chatId);
     await bot.sendMessage(chatId, "✅ Вихід виконано.", {
-      reply_markup: isAdmin(chatId) ? adminMenuKeyboard() : mainMenuKeyboard(),
+      reply_markup: isAdmin(chatId) ? adminMenuKeyboard(chatId) : mainMenuKeyboard(),
     });
     return;
   }
@@ -985,7 +976,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(
       chatId,
       `📊 <b>Статистика</b>\n\n👥 Користувачів: ${users.length}\n📦 Всього замовлень: ${orders.length}\n⏳ Очікують: ${pending}\n✅ Підтверджено: ${confirmed}\n💰 Виручка: ${revenue.toFixed(2)} грн`,
-      { parse_mode: "HTML", reply_markup: adminMenuKeyboard() }
+      { parse_mode: "HTML", reply_markup: adminMenuKeyboard(chatId) }
     );
     return;
   }
@@ -1112,7 +1103,7 @@ async function handleMessage(msg: TelegramBot.Message) {
   }
 
   if (text === "🔄 Перезапустити бота") {
-    await bot.sendMessage(chatId, "🔄 Бот перезапускається...", { reply_markup: adminMenuKeyboard() });
+    await bot.sendMessage(chatId, "🔄 Бот перезапускається...", { reply_markup: adminMenuKeyboard(chatId) });
     setTimeout(() => process.exit(0), 1000);
     return;
   }
@@ -1122,7 +1113,7 @@ async function handleMessage(msg: TelegramBot.Message) {
 async function handleAdminStateInput(chatId: number, text: string, state: UserState) {
   if (text === "❌ Скасувати") {
     clearState(chatId);
-    await bot.sendMessage(chatId, "❌ Скасовано.", { reply_markup: adminMenuKeyboard() });
+    await bot.sendMessage(chatId, "❌ Скасовано.", { reply_markup: adminMenuKeyboard(chatId) });
     return;
   }
 
@@ -1136,7 +1127,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await setSetting("starsRate", String(val));
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Курс зірок встановлено: ${val} грн/зірка`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1149,7 +1140,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await setSetting("sellRate", String(val));
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Курс скупки встановлено: ${val} грн/зірка`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1157,7 +1148,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await setSetting("monoCard", text);
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Карта MonoBank збережена: ${text}`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1165,7 +1156,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await setSetting("privatCard", text);
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Карта ПриватБанк збережена: ${text}`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1176,7 +1167,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(
         chatId,
         val ? `✅ Карта АБанк збережена: ${val}` : `✅ Кнопку АБанк прибрано.`,
-        { reply_markup: adminMenuKeyboard() }
+        { reply_markup: adminMenuKeyboard(chatId) }
       );
       break;
     }
@@ -1190,7 +1181,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(
         chatId,
         `✅ Канал відгуків збережено: <code>${text}</code>`,
-        { parse_mode: "HTML", reply_markup: adminMenuKeyboard() }
+        { parse_mode: "HTML", reply_markup: adminMenuKeyboard(chatId) }
       );
       break;
     }
@@ -1254,7 +1245,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(
         chatId,
         `✅ <b>Ціни Premium збережено:</b>\n1 місяць: ${p1} грн\n3 місяці: ${p3} грн\n6 місяців: ${p6} грн\n12 місяців: ${p12} грн`,
-        { parse_mode: "HTML", reply_markup: adminMenuKeyboard() }
+        { parse_mode: "HTML", reply_markup: adminMenuKeyboard(chatId) }
       );
       break;
     }
@@ -1272,12 +1263,12 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
         );
         clearState(chatId);
         await bot.sendMessage(chatId, "✅ Відповідь надіслано користувачу.", {
-          reply_markup: adminMenuKeyboard(),
+          reply_markup: adminMenuKeyboard(chatId),
         });
       } catch (e) {
         clearState(chatId);
         await bot.sendMessage(chatId, "❌ Не вдалося надіслати відповідь (можливо, користувач заблокував бота).", {
-          reply_markup: adminMenuKeyboard(),
+          reply_markup: adminMenuKeyboard(chatId),
         });
       }
       break;
@@ -1301,7 +1292,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(
         chatId,
         `📨 Розсилка завершена!\n✅ Надіслано: ${sent}\n❌ Помилок: ${failed}`,
-        { reply_markup: adminMenuKeyboard() }
+        { reply_markup: adminMenuKeyboard(chatId) }
       );
       break;
     }
@@ -1323,7 +1314,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       clearState(Number(users[0].telegramId));
       clearState(chatId);
       await bot.sendMessage(chatId, `🚫 Користувача ${users[0].firstName} заблоковано.`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1347,7 +1338,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
         .where(eq(botUsersTable.id, users[0].id));
       clearState(chatId);
       await bot.sendMessage(chatId, `✅ Користувача ${users[0].firstName} розблоковано.`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
       break;
     }
@@ -1387,7 +1378,7 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       await bot.sendMessage(
         chatId,
         `✅ Поповнено баланс ${firstName} на ${amount} грн.\nНовий баланс: ${newBalance} грн`,
-        { reply_markup: adminMenuKeyboard() }
+        { reply_markup: adminMenuKeyboard(chatId) }
       );
       break;
     }
@@ -1740,7 +1731,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         { reply_markup: mainMenuKeyboard() },
       );
       await bot.sendMessage(chatId, `✅ Заявку #${withdrawal.id} підтверджено.`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
     } else {
       await db
@@ -1749,7 +1740,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
       await bot.sendMessage(user.telegramId, `❌ Заявку на виведення #${withdrawal.id} відхилено.`);
       await bot.sendMessage(chatId, `❌ Заявку #${withdrawal.id} відхилено.`, {
-        reply_markup: adminMenuKeyboard(),
+        reply_markup: adminMenuKeyboard(chatId),
       });
     }
     return;
@@ -1870,7 +1861,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       isConfirm
         ? `✅ Замовлення #${orderId} підтверджено`
         : `❌ Замовлення #${orderId} відхилено`,
-      { reply_markup: adminMenuKeyboard() }
+      { reply_markup: adminMenuKeyboard(chatId) }
     );
     return;
   }

@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter"
 import { cn } from "@/lib/utils"
+import { currentBotLabel } from "@/lib/bot-context"
 import { LayoutDashboard, MessageSquareText, ShoppingCart, Sparkles, Users, Settings, Radio, Trophy, Store } from "lucide-react"
 
 const navItems = [
@@ -32,7 +33,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-1.5 mt-1">
                 <span className="text-[10px] font-mono font-medium uppercase tracking-[0.2em] text-muted-foreground">Console</span>
                 <span className="h-1 w-1 rounded-full bg-primary/50" />
-                <span className="text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-primary">Bot 02</span>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-[0.1em] text-primary">{currentBotLabel()}</span>
               </div>
             </div>
           </div>
@@ -82,7 +83,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="leading-none flex items-center gap-2">
               <span className="text-lg font-bold tracking-tight text-white">Звезды</span>
-              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-[9px] font-mono font-bold text-primary uppercase border border-primary/20">Bot 02</span>
+              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-[9px] font-mono font-bold text-primary uppercase border border-primary/20">{currentBotLabel()}</span>
             </div>
           </div>
         </header>

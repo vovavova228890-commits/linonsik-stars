@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Users, ShoppingBag, Clock, TrendingUp, AlertCircle, ChevronRight, DollarSign, Trophy, Activity, Zap, Star, Crown } from "lucide-react";
 import { formatMoney, formatDate } from "@/lib/utils";
 import { Link } from "wouter";
+import { currentBotLabel } from "@/lib/bot-context";
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useGetAdminStats();
@@ -207,7 +208,7 @@ export default function Dashboard() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
               </span>
-              <p className="text-xs text-white/80">Второй бот онлайн, данные обновляются автоматически</p>
+              <p className="text-xs text-white/80">{currentBotLabel()} онлайн, данные обновляются автоматически</p>
             </div>
           </div>
         </section>

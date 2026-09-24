@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Radio, Send, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { currentBotLabel } from "@/lib/bot-context";
 
 export default function Broadcast() {
   const [message, setMessage] = useState("");
@@ -15,7 +16,7 @@ export default function Broadcast() {
       return;
     }
 
-    if (!confirm("Вы уверены, что хотите отправить это сообщение всем пользователям Bot 02?")) {
+    if (!confirm(`Вы уверены, что хотите отправить это сообщение всем пользователям ${currentBotLabel()}?`)) {
       return;
     }
 

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Save, Info, Trash2, Plus, CreditCard, Star, MessageSquare, LayoutGrid } from "lucide-react";
+import { currentBotLabel } from "@/lib/bot-context";
 
 export default function Settings() {
   const queryClient = useQueryClient();
@@ -151,7 +152,7 @@ export default function Settings() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 sticky top-16 z-30 glass-header py-4 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:border-none sm:p-0 sm:m-0">
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Настройки</h1>
-          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Глобальные параметры и реквизиты Bot 02.</p>
+          <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">Глобальные параметры и реквизиты {currentBotLabel()}.</p>
         </div>
         <Button onClick={handleSubmit} size="lg" disabled={updateSettings.isPending} className="w-full sm:w-auto font-bold bg-primary text-primary-foreground hover:bg-primary/90 h-12 px-8">
           {updateSettings.isPending ? (

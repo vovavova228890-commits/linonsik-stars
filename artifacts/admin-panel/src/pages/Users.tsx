@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays, Eye, EyeOff } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { currentBotLabel } from "@/lib/bot-context";
 
 type Rank = {
   label: string;
@@ -112,7 +113,7 @@ export default function Users() {
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">Клиенты</h1>
           <p className="text-muted-foreground font-medium text-sm sm:text-base tracking-wide">
-            Все пользователи второго бота, их покупки, ранги и активность.
+            Пользователи {currentBotLabel()}, их покупки, ранги и активность.
           </p>
         </div>
         <div className="w-full md:w-80 relative group">

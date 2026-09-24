@@ -5,6 +5,7 @@ let customMenuButtonLabels: string[] = [];
 
 function adminMiniAppUrl(adminId: number): string | null {
   const isProduction = process.env.NODE_ENV === "production";
+  const botInstance = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
   const configuredMiniAppUrl = (
     isProduction
       ? process.env.ADMIN_MINI_APP_URL
@@ -20,9 +21,12 @@ function adminMiniAppUrl(adminId: number): string | null {
   const baseUrl = configuredMiniAppUrl
     || (isProduction ? "https://payment-bot-vovavova228890.replit.app/admin/" : devUrl);
   if (!baseUrl) return null;
-  if (!isProduction) return baseUrl;
-  const separator = baseUrl.includes("?") ? "&" : "?";
-  return `${baseUrl}${separator}access=${encodeURIComponent(createAdminAccessToken(adminId))}`;
+  const miniAppUrl = new URL(baseUrl);
+  miniAppUrl.searchParams.set("bot", botInstance);
+  if (isProduction) {
+    miniAppUrl.searchParams.set("access", createAdminAccessToken(adminId));
+  }
+  return miniAppUrl.toString();
 }
 
 export function setCustomMenuButtonLabels(labels: string[]) {
