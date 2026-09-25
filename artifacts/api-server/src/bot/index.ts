@@ -9,7 +9,7 @@ import {
   botBonusWithdrawalsTable,
   botConversationStatesTable,
 } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
   mainMenuKeyboard,
@@ -34,6 +34,7 @@ import {
 } from "./keyboards";
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 import { getCustomButtons, refreshCustomMenuButtons } from "./customButtons";
+import { processBonusWithdrawal } from "./bonusWithdrawals";
 
 const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
 const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
@@ -918,6 +919,52 @@ async function handleMessage(msg: TelegramBot.Message) {
     return;
   }
 
+  if (text === "📦 Мої замовлення") {
+    clearState(chatId);
+    const user = await ensureUser(msg);
+    const orders = await db
+      .select()
+      .from(botOrdersTable)
+      .where(eq(botOrdersTable.userId, user.id))
+      .orderBy(desc(botOrdersTable.createdAt))
+      .limit(10);
+
+    const statusLabels: Record<string, string> = {
+      pending: "⏳ Очікує перевірки",
+      confirmed: "✅ Підтверджено",
+      rejected: "❌ Відхилено",
+    };
+    const orderLines = orders.map((order) => {
+      const product =
+        order.type === "premium"
+          ? `💎 ${escapeHtml(order.adminNote || "Telegram Premium")}`
+          : `⭐ ${Number(order.stars ?? 0)} Stars`;
+      const recipient = order.forUsername ? ` · для @${escapeHtml(order.forUsername)}` : "";
+      const date = order.createdAt.toLocaleString("uk-UA", {
+        timeZone: "Europe/Kyiv",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return (
+        `<b>#${order.id}</b> ${product}${recipient}\n` +
+        `${statusLabels[order.status] ?? "ℹ️ " + escapeHtml(order.status)} · ${date}\n` +
+        `💰 ${Number(order.amount).toFixed(2)} грн`
+      );
+    });
+
+    await bot.sendMessage(
+      chatId,
+      orders.length
+        ? `📦 <b>ВАШІ ОСТАННІ ЗАМОВЛЕННЯ</b>\n\n${orderLines.join("\n\n")}\n\nПоказано до 10 останніх замовлень.`
+        : "📦 У вас поки немає замовлень. Оформіть покупку — і її статус з’явиться тут.",
+      { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
+    );
+    return;
+  }
+
   if (text === "🦊 Продати Stars") {
     const rate = parseFloat(await getSetting("sellRate"));
     await bot.sendMessage(
@@ -1685,61 +1732,40 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       return;
     }
     const parts = data.split(":");
-    const action = parts[1];
     const withdrawalId = parseInt(parts[2], 10);
-    const [withdrawal] = await db
-      .select()
-      .from(botBonusWithdrawalsTable)
-      .where(eq(botBonusWithdrawalsTable.id, withdrawalId))
-      .limit(1);
-    if (!withdrawal || withdrawal.status !== "pending") {
+    const action = parts[1] === "approve" ? "approve" : "reject";
+    const result = await processBonusWithdrawal(withdrawalId, action);
+    if (result.kind === "not_found" || result.kind === "already_processed") {
       await bot.sendMessage(chatId, "ℹ️ Цю заявку вже опрацьовано або не знайдено.");
       return;
     }
-    const [user] = await db
-      .select()
-      .from(botUsersTable)
-      .where(eq(botUsersTable.id, withdrawal.userId))
-      .limit(1);
-    if (!user) {
-      await bot.sendMessage(chatId, "❌ Користувача не знайдено.");
+
+    if (result.kind === "insufficient_balance") {
+      await bot.sendMessage(
+        result.user.telegramId,
+        `❌ Заявку на виведення #${withdrawalId} відхилено: недостатньо бонусних Stars. Бонуси залишилися на балансі.`,
+        { reply_markup: mainMenuKeyboard() },
+      );
+      await bot.sendMessage(chatId, "❌ На балансі користувача недостатньо Stars; заявку відхилено.");
       return;
     }
 
-    if (action === "approve") {
-      const balance = Number(user.balance);
-      if (balance < withdrawal.stars) {
-        await db
-          .update(botBonusWithdrawalsTable)
-          .set({ status: "rejected", processedAt: new Date() })
-          .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
-        await bot.sendMessage(user.telegramId, "❌ Заявку відхилено: недостатньо бонусних Stars на балансі.");
-        await bot.sendMessage(chatId, "❌ На балансі користувача недостатньо Stars.");
-        return;
-      }
-      await db
-        .update(botUsersTable)
-        .set({ balance: String(balance - withdrawal.stars) })
-        .where(eq(botUsersTable.id, user.id));
-      await db
-        .update(botBonusWithdrawalsTable)
-        .set({ status: "paid", processedAt: new Date() })
-        .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
+    if (result.kind === "paid") {
       await bot.sendMessage(
-        user.telegramId,
-        `✅ Заявку на виведення #${withdrawal.id} підтверджено.\n⭐ Виведено: ${withdrawal.stars} Stars`,
+        result.user.telegramId,
+        `✅ Заявку на виведення #${withdrawalId} підтверджено.\n⭐ Виведено: ${result.withdrawal.stars} Stars`,
         { reply_markup: mainMenuKeyboard() },
       );
-      await bot.sendMessage(chatId, `✅ Заявку #${withdrawal.id} підтверджено.`, {
+      await bot.sendMessage(chatId, `✅ Заявку #${withdrawalId} підтверджено.`, {
         reply_markup: adminMenuKeyboard(chatId),
       });
     } else {
-      await db
-        .update(botBonusWithdrawalsTable)
-        .set({ status: "rejected", processedAt: new Date() })
-        .where(eq(botBonusWithdrawalsTable.id, withdrawal.id));
-      await bot.sendMessage(user.telegramId, `❌ Заявку на виведення #${withdrawal.id} відхилено.`);
-      await bot.sendMessage(chatId, `❌ Заявку #${withdrawal.id} відхилено.`, {
+      await bot.sendMessage(
+        result.user.telegramId,
+        `❌ Заявку на виведення #${withdrawalId} відхилено. Бонуси залишилися на балансі.`,
+        { reply_markup: mainMenuKeyboard() },
+      );
+      await bot.sendMessage(chatId, `❌ Заявку #${withdrawalId} відхилено.`, {
         reply_markup: adminMenuKeyboard(chatId),
       });
     }

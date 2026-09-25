@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
-import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays, Eye, EyeOff } from "lucide-react";
+import { Search, Ban, Unlock, Wallet, Loader2, Users as UsersIcon, Crown, ShoppingBag, Star, Activity, CalendarDays, Eye, EyeOff, Gift } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { currentBotLabel } from "@/lib/bot-context";
 
@@ -46,8 +46,10 @@ export default function Users() {
   const debouncedSearch = useDebounce(search, 500);
   const queryClient = useQueryClient();
   const [balanceDialogOpen, setBalanceDialogOpen] = useState(false);
+  const [awardDialogOpen, setAwardDialogOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [balanceDelta, setBalanceDelta] = useState("");
+  const [awardAmount, setAwardAmount] = useState("");
 
   const { data: usersData, isLoading } = useListUsers({ 
     search: debouncedSearch || undefined,
@@ -84,6 +86,32 @@ export default function Users() {
     setSelectedUserId(id);
     setBalanceDelta("");
     setBalanceDialogOpen(true);
+  };
+
+  const openAwardDialog = (id: number) => {
+    setSelectedUserId(id);
+    setAwardAmount("");
+    setAwardDialogOpen(true);
+  };
+
+  const handleAwardBonusStars = () => {
+    const amount = Number(awardAmount);
+    if (!selectedUserId || !Number.isSafeInteger(amount) || amount <= 0) {
+      toast.error("Введите целое количество Stars больше нуля");
+      return;
+    }
+
+    updateUser.mutate({ id: selectedUserId, data: { balanceDelta: amount } }, {
+      onSuccess: () => {
+        toast.success(`Начислено ${amount} бонусных Stars`);
+        setAwardDialogOpen(false);
+        setAwardAmount("");
+        queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+      },
+      onError: () => {
+        toast.error("Не удалось начислить бонусные Stars");
+      }
+    });
   };
 
   const handleAddBalance = () => {
@@ -206,6 +234,17 @@ export default function Users() {
                     >
                       <Wallet className="h-4 w-4" />
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-9 w-9 bg-primary/5 border-primary/20 text-primary hover:bg-primary hover:text-black transition-all duration-300"
+                      onClick={() => openAwardDialog(user.id)}
+                      title="Выдать бонусные Stars"
+                      aria-label={`Выдать бонусные Stars: ${user.firstName}`}
+                      disabled={updateUser.isPending}
+                    >
+                      <Gift className="h-4 w-4" />
+                    </Button>
                     <Button 
                       variant="outline" 
                       size="icon"
@@ -258,6 +297,62 @@ export default function Users() {
             <Button onClick={handleAddBalance} disabled={!balanceDelta || updateUser.isPending} className="bg-primary text-primary-foreground font-bold hover:bg-primary/90">
               {updateUser.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Wallet className="h-4 w-4 mr-2" />}
               Сохранить
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={awardDialogOpen} onOpenChange={setAwardDialogOpen}>
+        <DialogContent className="sm:max-w-md bg-card/80 backdrop-blur-3xl border-white/10">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-white">Выдать бонусные Stars</DialogTitle>
+            <DialogDescription className="text-sm">
+              Начисление сразу обновит бонусный баланс клиента и отобразится в его профиле бота.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-6 space-y-5">
+            <div className="space-y-3">
+              <Label htmlFor="bonus-star-amount" className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                Количество Stars
+              </Label>
+              <Input
+                id="bonus-star-amount"
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                placeholder="Например: 25"
+                value={awardAmount}
+                onChange={(event) => setAwardAmount(event.target.value)}
+                className="h-12 text-lg font-mono font-bold pl-4 bg-black/40 border-white/10 focus-visible:ring-primary text-white"
+                autoFocus
+              />
+            </div>
+            <div className="flex gap-2">
+              {[10, 50, 100].map((amount) => (
+                <Button
+                  key={amount}
+                  type="button"
+                  variant="outline"
+                  className="flex-1 font-mono font-bold border-white/10 hover:bg-white/5"
+                  onClick={() => setAwardAmount(String(amount))}
+                >
+                  +{amount}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <DialogFooter className="gap-3 sm:gap-0">
+            <Button variant="ghost" onClick={() => setAwardDialogOpen(false)} className="text-muted-foreground hover:text-white">
+              Отмена
+            </Button>
+            <Button
+              onClick={handleAwardBonusStars}
+              disabled={!awardAmount || updateUser.isPending}
+              className="bg-primary text-primary-foreground font-bold hover:bg-primary/90"
+            >
+              {updateUser.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Gift className="h-4 w-4 mr-2" />}
+              Начислить
             </Button>
           </DialogFooter>
         </DialogContent>

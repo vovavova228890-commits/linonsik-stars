@@ -21,6 +21,9 @@ import type {
 
 import type {
   AdminStats,
+  BonusWithdrawal,
+  BonusWithdrawalUpdate,
+  BonusWithdrawalsResponse,
   BotSettings,
   BotUser,
   BroadcastInput,
@@ -29,6 +32,7 @@ import type {
   CustomButtonInput,
   CustomButtonUpdate,
   HealthStatus,
+  ListBonusWithdrawalsParams,
   ListOrdersParams,
   ListUsersParams,
   ModerationResult,
@@ -456,6 +460,162 @@ export const useUpdateOrder = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateOrderMutationOptions(options));
+    }
+
+export const getListBonusWithdrawalsUrl = (params?: ListBonusWithdrawalsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api-second/admin/bonus-withdrawals?${stringifiedParams}` : `/api-second/admin/bonus-withdrawals`
+}
+
+/**
+ * @summary List bonus withdrawal requests
+ */
+export const listBonusWithdrawals = async (params?: ListBonusWithdrawalsParams, options?: RequestInit): Promise<BonusWithdrawalsResponse> => {
+
+  return customFetch<BonusWithdrawalsResponse>(getListBonusWithdrawalsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBonusWithdrawalsQueryKey = (params?: ListBonusWithdrawalsParams,) => {
+    return [
+    `/api-second/admin/bonus-withdrawals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBonusWithdrawalsQueryOptions = <TData = Awaited<ReturnType<typeof listBonusWithdrawals>>, TError = ErrorType<unknown>>(params?: ListBonusWithdrawalsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBonusWithdrawals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBonusWithdrawalsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBonusWithdrawals>>> = ({ signal }) => listBonusWithdrawals(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBonusWithdrawals>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBonusWithdrawalsQueryResult = NonNullable<Awaited<ReturnType<typeof listBonusWithdrawals>>>
+export type ListBonusWithdrawalsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List bonus withdrawal requests
+ */
+
+export function useListBonusWithdrawals<TData = Awaited<ReturnType<typeof listBonusWithdrawals>>, TError = ErrorType<unknown>>(
+ params?: ListBonusWithdrawalsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBonusWithdrawals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBonusWithdrawalsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateBonusWithdrawalUrl = (id: number,) => {
+
+
+
+
+  return `/api-second/admin/bonus-withdrawals/${id}`
+}
+
+/**
+ * @summary Approve or reject a bonus withdrawal request
+ */
+export const updateBonusWithdrawal = async (id: number,
+    bonusWithdrawalUpdate: BonusWithdrawalUpdate, options?: RequestInit): Promise<BonusWithdrawal> => {
+
+  return customFetch<BonusWithdrawal>(getUpdateBonusWithdrawalUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bonusWithdrawalUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateBonusWithdrawalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBonusWithdrawal>>, TError,{id: number;data: BodyType<BonusWithdrawalUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBonusWithdrawal>>, TError,{id: number;data: BodyType<BonusWithdrawalUpdate>}, TContext> => {
+
+const mutationKey = ['updateBonusWithdrawal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBonusWithdrawal>>, {id: number;data: BodyType<BonusWithdrawalUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBonusWithdrawal(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBonusWithdrawalMutationResult = NonNullable<Awaited<ReturnType<typeof updateBonusWithdrawal>>>
+    export type UpdateBonusWithdrawalMutationBody = BodyType<BonusWithdrawalUpdate>
+    export type UpdateBonusWithdrawalMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve or reject a bonus withdrawal request
+ */
+export const useUpdateBonusWithdrawal = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBonusWithdrawal>>, TError,{id: number;data: BodyType<BonusWithdrawalUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBonusWithdrawal>>,
+        TError,
+        {id: number;data: BodyType<BonusWithdrawalUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateBonusWithdrawalMutationOptions(options));
     }
 
 export const getListUsersUrl = (params?: ListUsersParams,) => {

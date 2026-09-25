@@ -7,6 +7,11 @@
  */
 
 export * from './adminStats';
+export * from './bonusWithdrawal';
+export * from './bonusWithdrawalsResponse';
+export * from './bonusWithdrawalStatus';
+export * from './bonusWithdrawalUpdate';
+export * from './bonusWithdrawalUpdateStatus';
 export * from './botSettings';
 export * from './botUser';
 export * from './broadcastInput';
@@ -15,6 +20,8 @@ export * from './customButton';
 export * from './customButtonInput';
 export * from './customButtonUpdate';
 export * from './healthStatus';
+export * from './listBonusWithdrawalsParams';
+export * from './listBonusWithdrawalsStatus';
 export * from './listOrdersParams';
 export * from './listUsersParams';
 export * from './moderationResult';

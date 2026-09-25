@@ -105,6 +105,62 @@ paths:
         "404":
           description: Not found
 
+  /admin/bonus-withdrawals:
+    get:
+      operationId: listBonusWithdrawals
+      tags: [admin]
+      summary: List bonus withdrawal requests
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [pending, paid, rejected]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Bonus withdrawal requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BonusWithdrawalsResponse"
+
+  /admin/bonus-withdrawals/{id}:
+    patch:
+      operationId: updateBonusWithdrawal
+      tags: [admin]
+      summary: Approve or reject a bonus withdrawal request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BonusWithdrawalUpdate"
+      responses:
+        "200":
+          description: Processed withdrawal request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BonusWithdrawal"
+        "404":
+          description: Request not found
+        "409":
+          description: Request has already been processed
+
   /admin/users:
     get:
       operationId: listUsers
@@ -458,6 +514,42 @@ components:
           type: integer
         limit:
           type: integer
+
+    BonusWithdrawal:
+      type: object
+      required: [id, userId, telegramId, firstName, stars, status, createdAt, processedAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        telegramId: { type: string }
+        username: { type: ["string", "null"] }
+        firstName: { type: string }
+        lastName: { type: ["string", "null"] }
+        stars: { type: integer }
+        status:
+          type: string
+          enum: [pending, paid, rejected]
+        createdAt: { type: string }
+        processedAt: { type: ["string", "null"] }
+
+    BonusWithdrawalUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [paid, rejected]
+
+    BonusWithdrawalsResponse:
+      type: object
+      required: [withdrawals, total, page, limit]
+      properties:
+        withdrawals:
+          type: array
+          items: { $ref: "#/components/schemas/BonusWithdrawal" }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
 
     Review:
       type: object

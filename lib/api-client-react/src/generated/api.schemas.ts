@@ -80,6 +80,50 @@ export interface OrdersResponse {
   limit: number;
 }
 
+export type BonusWithdrawalStatus = typeof BonusWithdrawalStatus[keyof typeof BonusWithdrawalStatus];
+
+
+export const BonusWithdrawalStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  rejected: 'rejected',
+} as const;
+
+export interface BonusWithdrawal {
+  id: number;
+  userId: number;
+  telegramId: string;
+  /** @nullable */
+  username?: string | null;
+  firstName: string;
+  /** @nullable */
+  lastName?: string | null;
+  stars: number;
+  status: BonusWithdrawalStatus;
+  createdAt: string;
+  /** @nullable */
+  processedAt: string | null;
+}
+
+export type BonusWithdrawalUpdateStatus = typeof BonusWithdrawalUpdateStatus[keyof typeof BonusWithdrawalUpdateStatus];
+
+
+export const BonusWithdrawalUpdateStatus = {
+  paid: 'paid',
+  rejected: 'rejected',
+} as const;
+
+export interface BonusWithdrawalUpdate {
+  status: BonusWithdrawalUpdateStatus;
+}
+
+export interface BonusWithdrawalsResponse {
+  withdrawals: BonusWithdrawal[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface Review {
   id: number;
   orderId: number;
@@ -265,6 +309,30 @@ page?: number | null;
  */
 limit?: number | null;
 };
+
+export type ListBonusWithdrawalsParams = {
+/**
+ * @nullable
+ */
+status?: ListBonusWithdrawalsStatus;
+/**
+ * @nullable
+ */
+page?: number | null;
+/**
+ * @nullable
+ */
+limit?: number | null;
+};
+
+export type ListBonusWithdrawalsStatus = typeof ListBonusWithdrawalsStatus[keyof typeof ListBonusWithdrawalsStatus] | null;
+
+
+export const ListBonusWithdrawalsStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  rejected: 'rejected',
+} as const;
 
 export type ListUsersParams = {
 /**

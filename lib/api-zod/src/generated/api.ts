@@ -116,6 +116,59 @@ export const UpdateOrderResponse = zod.object({
 
 
 /**
+ * @summary List bonus withdrawal requests
+ */
+export const ListBonusWithdrawalsQueryParams = zod.object({
+  "status": zod.enum(['pending', 'paid', 'rejected']).nullish(),
+  "page": zod.coerce.number().nullish(),
+  "limit": zod.coerce.number().nullish()
+})
+
+export const ListBonusWithdrawalsResponse = zod.object({
+  "withdrawals": zod.array(zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "telegramId": zod.string(),
+  "username": zod.string().nullish(),
+  "firstName": zod.string(),
+  "lastName": zod.string().nullish(),
+  "stars": zod.number(),
+  "status": zod.enum(['pending', 'paid', 'rejected']),
+  "createdAt": zod.string(),
+  "processedAt": zod.string().nullable()
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "limit": zod.number()
+})
+
+
+/**
+ * @summary Approve or reject a bonus withdrawal request
+ */
+export const UpdateBonusWithdrawalParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateBonusWithdrawalBody = zod.object({
+  "status": zod.enum(['paid', 'rejected'])
+})
+
+export const UpdateBonusWithdrawalResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "telegramId": zod.string(),
+  "username": zod.string().nullish(),
+  "firstName": zod.string(),
+  "lastName": zod.string().nullish(),
+  "stars": zod.number(),
+  "status": zod.enum(['pending', 'paid', 'rejected']),
+  "createdAt": zod.string(),
+  "processedAt": zod.string().nullable()
+})
+
+
+/**
  * @summary List all users
  */
 export const ListUsersQueryParams = zod.object({

@@ -1,17 +1,25 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { botUsersTable, botOrdersTable, botCustomButtonsTable, botReviewsTable } from "@workspace/db";
+import {
+  botUsersTable,
+  botOrdersTable,
+  botCustomButtonsTable,
+  botReviewsTable,
+  botBonusWithdrawalsTable,
+} from "@workspace/db";
 import { and, eq, desc, ilike, or, count, sum, sql, asc } from "drizzle-orm";
 import {
   CreateCustomButtonBody,
   UpdateCustomButtonParams,
   UpdateCustomButtonBody,
   DeleteCustomButtonParams,
+  UpdateBonusWithdrawalBody,
 } from "@workspace/api-zod";
 import { getAllSettings, setSetting } from "../bot/settings";
 import { logger } from "../lib/logger";
 import { refreshCustomMenuButtons } from "../bot/customButtons";
 import { verifyAdminAccessToken } from "../lib/adminAccess";
+import { processBonusWithdrawal } from "../bot/bonusWithdrawals";
 
 const router = Router();
 
@@ -139,6 +147,130 @@ router.patch("/orders/:id", async (req, res): Promise<void> => {
     ...updated,
     amount: parseFloat(String(updated.amount)),
     createdAt: updated.createdAt.toISOString(),
+  });
+});
+
+// GET /api/admin/bonus-withdrawals
+router.get("/bonus-withdrawals", async (req, res): Promise<void> => {
+  const rawPage = Number.parseInt(String(req.query["page"] ?? "1"), 10);
+  const rawLimit = Number.parseInt(String(req.query["limit"] ?? "20"), 10);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit = Math.min(100, Number.isInteger(rawLimit) && rawLimit > 0 ? rawLimit : 20);
+  const rawStatus = req.query["status"];
+  const validStatuses = ["pending", "paid", "rejected"];
+
+  if (rawStatus !== undefined && (typeof rawStatus !== "string" || !validStatuses.includes(rawStatus))) {
+    res.status(400).json({ error: "Invalid withdrawal status" });
+    return;
+  }
+
+  const status = rawStatus as string | undefined;
+  const where = status ? eq(botBonusWithdrawalsTable.status, status) : undefined;
+  const offset = (page - 1) * limit;
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: botBonusWithdrawalsTable.id,
+        userId: botBonusWithdrawalsTable.userId,
+        telegramId: botUsersTable.telegramId,
+        username: botUsersTable.username,
+        firstName: botUsersTable.firstName,
+        lastName: botUsersTable.lastName,
+        stars: botBonusWithdrawalsTable.stars,
+        status: botBonusWithdrawalsTable.status,
+        createdAt: botBonusWithdrawalsTable.createdAt,
+        processedAt: botBonusWithdrawalsTable.processedAt,
+      })
+      .from(botBonusWithdrawalsTable)
+      .innerJoin(botUsersTable, eq(botBonusWithdrawalsTable.userId, botUsersTable.id))
+      .where(where)
+      .orderBy(desc(botBonusWithdrawalsTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(botBonusWithdrawalsTable)
+      .where(where),
+  ]);
+
+  res.json({
+    withdrawals: rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      processedAt: row.processedAt?.toISOString() ?? null,
+    })),
+    total: Number(totalRow?.total ?? 0),
+    page,
+    limit,
+  });
+});
+
+// PATCH /api/admin/bonus-withdrawals/:id
+router.patch("/bonus-withdrawals/:id", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params["id"]) ? req.params["id"][0] : req.params["id"];
+  const id = Number.parseInt(raw, 10);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid withdrawal ID" });
+    return;
+  }
+
+  const parsedBody = UpdateBonusWithdrawalBody.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: parsedBody.error.message });
+    return;
+  }
+
+  const existing = await db
+    .select({ id: botBonusWithdrawalsTable.id })
+    .from(botBonusWithdrawalsTable)
+    .where(eq(botBonusWithdrawalsTable.id, id))
+    .limit(1);
+  if (!existing.length) {
+    res.status(404).json({ error: "Withdrawal request not found" });
+    return;
+  }
+
+  const result = await processBonusWithdrawal(
+    id,
+    parsedBody.data.status === "paid" ? "approve" : "reject",
+  );
+  if (result.kind === "not_found") {
+    res.status(404).json({ error: "Withdrawal request not found" });
+    return;
+  }
+  if (result.kind === "already_processed") {
+    res.status(409).json({ error: "Withdrawal request has already been processed" });
+    return;
+  }
+
+  const userMessage =
+    result.kind === "paid"
+      ? `✅ Заявку на виведення #${id} підтверджено.\n⭐ Виведено: ${result.withdrawal.stars} Stars`
+      : result.kind === "insufficient_balance"
+        ? `❌ Заявку на виведення #${id} відхилено: недостатньо бонусних Stars. Бонуси залишилися на балансі.`
+        : `❌ Заявку на виведення #${id} відхилено. Бонуси залишилися на балансі.`;
+
+  try {
+    const { bot } = await import("../bot/index");
+    const { mainMenuKeyboard } = await import("../bot/keyboards");
+    await bot.sendMessage(result.user.telegramId, userMessage, {
+      reply_markup: mainMenuKeyboard(),
+    });
+  } catch (e) {
+    req.log.warn({ e, withdrawalId: id }, "Failed to notify user about bonus withdrawal");
+  }
+
+  res.json({
+    id: result.withdrawal.id,
+    userId: result.withdrawal.userId,
+    telegramId: result.user.telegramId,
+    username: result.user.username,
+    firstName: result.user.firstName,
+    lastName: result.user.lastName,
+    stars: result.withdrawal.stars,
+    status: result.withdrawal.status,
+    createdAt: result.withdrawal.createdAt.toISOString(),
+    processedAt: result.withdrawal.processedAt?.toISOString() ?? null,
   });
 });
 
