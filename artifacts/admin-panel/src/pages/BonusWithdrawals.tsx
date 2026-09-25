@@ -14,5 +14,5 @@ export type BonusWithdrawalResult =
         "telegramId" | "username" | "firstName" | "lastName" | "balance"
       >;
     };
- };
+
 export default function BonusWithdrawals() { return null; }
