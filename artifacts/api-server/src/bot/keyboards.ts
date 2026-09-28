@@ -95,7 +95,7 @@ export const paymentKeyboard = (
 export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-      { text: "✅ Підтвердити замовлення", callback_data: `admin_confirm:${orderId}`, type: "success" },
+      { text: "✅ Подтвердити замовлення", callback_data: `admin_confirm:${orderId}`, type: "success" },
       { text: "❌ Відхилити замовлення", callback_data: `admin_reject:${orderId}`, type: "danger" },
     ],
   ],
