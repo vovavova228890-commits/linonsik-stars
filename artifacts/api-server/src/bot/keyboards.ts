@@ -37,12 +37,12 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "👤 Мій профіль" }, { text: "🛎 Служба підтримки" }],
     [{ text: "📦 Мої замовлення" }],
     [{ text: "🦊 Продати Stars" }],
-    [{ text: "🏆 Лідерборд покупців" }],
+    [{ text: "🏆 Лідерборд" }],
     ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
   is_persistent: true,
-  input_field_placeholder: "Оберіть послугу нижче ✨",
+  input_field_placeholder: "Оберіть послугу нижче ✨ з любовю 💕",
 });
 
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
@@ -106,25 +106,25 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
     const miniAppUrl = adminId ? adminMiniAppUrl(adminId) : null;
     const miniAppRow = miniAppUrl
       ? [[{
-          text: "⭐ Відкрити «Зірки»",
+          text: "⭐ Відкрити «мини апп»",
           web_app: { url: miniAppUrl },
         }]]
       : [];
     return {
   keyboard: [
-    [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
-    [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
-    [{ text: "🚫 Заблокувати користувача" }, { text: "✅ Rozблокувати користувача" }],
-    [{ text: "💰 Додати баланс" }, { text: "📋 Експорт користувачів" }],
-    [{ text: "🍎 Змінити карту ПриватБанку" }, { text: "🐱 Змінити карту MonoBank" }],
-    [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
-    [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
+    [{ text: "📊Статистика" }, { text: "⭐ Змінити курс зірок" }],
+    [{ text: "🦊Змінити курс скупки" }, { text: "📨  розссилка" }],
+    [{ text: "🚫Заблокувати " }, { text: "✅ Rozблокувати" }],
+    [{ text: "💰Додати баланс" }, { text: "📋 Експорт користувачів" }],
+    [{ text: "🍎ПриватБанку" }, { text: "🐱 MonoBank" }],
+    [{ text: "🏦АБанку" }, { text: "📢 Канал " }],
+    [{ text: "💎Premium" }, { text: "🔄 Перезапустити" }],
     [{ text: "🏠 Головне меню" }],
     ...miniAppRow,
   ],
   resize_keyboard: true,
   is_persistent: true,
-  input_field_placeholder: "Оберіть дію администратора 🛡",
+  input_field_placeholder: "адмін панель🛡",
     };
   })(),
 });
@@ -132,7 +132,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
 export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboardMarkup | null => {
   const url = adminMiniAppUrl(adminId);
   return url
-    ? { inline_keyboard: [[{ text: "⭐ Відкрити «Зірки»", web_app: { url } }]] }
+    ? { inline_keyboard: [[{ text: "⭐ Відкрити «міні апп»", web_app: { url } }]] }
     : null;
 };
 
