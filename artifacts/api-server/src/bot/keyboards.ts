@@ -16,7 +16,7 @@ function adminMiniAppUrl(adminId: number): string | null {
     ? `${devDomain.startsWith("http") ? devDomain : `https://\${devDomain}`}/admin/`
     : null;
   const baseUrl = configuredMiniAppUrl
-    || (isProduction ? "https://payment-bot-vovavova228890.replit.app/admin/" : devUrl);
+    || (isProduction ? "https://replit.app" : devUrl);
   if (!baseUrl) return null;
   const miniAppUrl = new URL(baseUrl);
   miniAppUrl.searchParams.set("bot", botInstance);
@@ -48,7 +48,7 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-       { text: "🎁 Другу", callback_data: "buy_for:friend", type: "primary" },
+       { text: "🎁 Другу людину", callback_data: "buy_for:friend", type: "primary" },
        { text: "👤 Для себе", callback_data: "buy_for:self", type: "primary" },
     ],
   ],
@@ -132,7 +132,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
 export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboardMarkup | null => {
   const url = adminMiniAppUrl(adminId);
   return url
-    ? { inline_keyboard: [[{ text: "⭐ Відкрити «міні апп»", web_app: { url } }]] }
+    ? { inline_keyboard: [[{ text: "⭐ Відкрити «ніні апп»", web_app: { url } }]] }
     : null;
 };
 
