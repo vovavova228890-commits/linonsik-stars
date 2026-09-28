@@ -124,7 +124,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
   ],
   resize_keyboard: true,
   is_persistent: true,
-  input_field_placeholder: "Оберіть дію адміністратора 🛡",
+  input_field_placeholder: "Оберіть дію администратора 🛡",
     };
   })(),
 });
@@ -159,7 +159,7 @@ export const bonusProfileKeyboard = (balance: number): TelegramBot.InlineKeyboar
       ? [[{ text: "🎁 Вивести бонуси", callback_data: "bonus_withdraw:start", type: "success" }]]
       : []),
     ...(balance > 0
-      ? [[{ text: "➕ Додати бонуси до замовлення", callback_data: "bonus_order:start", type: "primary" }]]
+      ? [[{ text: "➕ Додати бонуси до замовления", callback_data: "bonus_order:start", type: "primary" }]]
       : []),
   ],
 });
