@@ -59,7 +59,7 @@ export const starsAmountsKeyboard = (
   forWhom: string,
   username?: string
 ): TelegramBot.InlineKeyboardMarkup => {
-  const amounts =;
+  const amounts = [50, 100, 200, 500];
   const buttons = amounts.map((s) => [
     {
       text: `⭐ ${s} Stars  •  ${Math.ceil(s * ratePerStar)} грн`,
