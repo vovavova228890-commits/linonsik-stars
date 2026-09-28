@@ -48,7 +48,7 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-       { text: "🎁 Другу людину", callback_data: "buy_for:friend", type: "primary" },
+       { text: "🎁 Другу", callback_data: "buy_for:friend", type: "primary" },
        { text: "👤 Для себе", callback_data: "buy_for:self", type: "primary" },
     ],
   ],
