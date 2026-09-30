@@ -48,7 +48,7 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
   inline_keyboard: [
     [
-       { text: "🎁 Другу людину", callback_data: "buy_for:friend", type: "primary" },
+       { text: "🎁 Купити для друга", callback_data: "buy_for:friend", type: "primary" },
        { text: "👤 Для себе", callback_data: "buy_for:self", type: "primary" },
     ],
   ],
@@ -59,7 +59,7 @@ export const starsAmountsKeyboard = (
   forWhom: string,
   username?: string
 ): TelegramBot.InlineKeyboardMarkup => {
-  const amounts = [50, 100, 200, 500];
+  const amounts =;
   const buttons = amounts.map((s) => [
     {
       text: `⭐ ${s} Stars  •  ${Math.ceil(s * ratePerStar)} грн`,
@@ -227,7 +227,7 @@ export const reviewPhotoKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   ],
   resize_keyboard: true,
   one_time_keyboard: true,
-  input_field_placeholder: "Надішліть фото або пропустіть",
+  input_field_placeholder: "Надішліть фото або пропустите",
 });
 
 export const reviewTextKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
@@ -238,4 +238,10 @@ export const reviewTextKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   resize_keyboard: true,
   one_time_keyboard: true,
   input_field_placeholder: "Напишіть відгук або пропустіть",
+});
+
+export const premiumKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [{ text: "💎 Купити Telegram Premium", callback_data: "premium_buy:start", type: "primary" }],
+  ],
 });
