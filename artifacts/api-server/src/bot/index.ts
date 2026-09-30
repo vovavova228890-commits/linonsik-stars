@@ -1155,18 +1155,6 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(chatId, "🔄 Бот перезапускається...", { reply_markup: adminMenuKeyboard(chatId) });
     setTimeout(() => process.exit(0), 1000);
     return;
- if(text.startsWith("/addpromo")){
-const parts=text.split(" ");
-const code=parts[1]?.toUpperCase();
-const stars=parseInt(parts[2]||"");
-const limit=parseInt(parts[3]||"");
-if(!code||isNaN(stars)||stars<=0||isNaN(limit)||limit<=0){
-await bot.sendMessage(chatId,"❌ Формат: /addpromo КОД ЗВЕЗДЫ ЛИМИТ\nПример: /addpromo TOP20 100 20");
-return;
-}
-await db.insert(botPromocodesTable).values({code,bonusStars:stars,maxUsages:limit});
-await bot.sendMessage(chatId,`✅ Промокод <b>${code}</b> на ${stars} ⭐️ (лимит: ${limit} шт.) создан!`,{parse_mode:"HTML"});
-return;
 }
 }
 
@@ -1177,7 +1165,6 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
     await bot.sendMessage(chatId, "❌ Скасовано.", { reply_markup: adminMenuKeyboard(chatId) });
     return;
   }
-
   switch (state.step) {
     case "admin_set_stars_rate": {
       const val = parseFloat(text);
