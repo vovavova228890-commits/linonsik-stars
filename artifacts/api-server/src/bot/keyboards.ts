@@ -38,12 +38,11 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "📦 Мої замовлення" }],
     [{ text: "🦊 Продати Stars" }],
     [{ text: "🏆 Лідерборд покупців" }],
-    [{ text: "🎟 Ввести промокод" }],
     ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
   is_persistent: true,
-  input_field_placeholder: "Оберіть послугу нижче ✨ з любовю 💕",
+  input_field_placeholder: "Оберіть послугу нижче ✨",
 });
 
 export const forWhomKeyboard = (): TelegramBot.InlineKeyboardMarkup => ({
@@ -114,18 +113,18 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
     return {
   keyboard: [
     [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
-    [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
+    [{ text: "🦊 Змінити курс скупки" }, { text: "📨 розсилка" }],
     [{ text: "🚫 Заблокувати користувача" }, { text: "✅ Розблокувати користувача" }],
     [{ text: "💰 Додати баланс" }, { text: "📋 Експорт користувачів" }],
-    [{ text: "🍎 Змінити карту ПриватБанку" }, { text: "🐱 Змінити карту MonoBank" }],
-    [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
-    [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
+    [{ text: "🍎 ПриватБанку" }, { text: "🐱 MonoBank" }],
+    [{ text: "🏦 АБанку" }, { text: "📢 Канал відгуків" }],
+    [{ text: "💎Premium" }, { text: "🔄 Перезапустити бота" }],
     [{ text: "🏠 Головне меню" }],
     ...miniAppRow,
   ],
   resize_keyboard: true,
   is_persistent: true,
-  input_field_placeholder: "Оберіть дію адміністратора 🛡",
+  input_field_placeholder: "адміністратор 🛡",
     };
   })(),
 });
