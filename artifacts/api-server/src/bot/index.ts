@@ -8,6 +8,8 @@ import {
   botReviewsTable,
   botBonusWithdrawalsTable,
   botConversationStatesTable,
+  botPromocodesTable,
+  botPromocodeUsagesTable,
 } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -1153,7 +1155,19 @@ async function handleMessage(msg: TelegramBot.Message) {
     await bot.sendMessage(chatId, "🔄 Бот перезапускається...", { reply_markup: adminMenuKeyboard(chatId) });
     setTimeout(() => process.exit(0), 1000);
     return;
+  }  if (text.startsWith("/addpromo")) {
+    const parts = text.split(" ");
+    const code = parts[1]?.toUpperCase();
+    const stars = parseInt(parts[2] || "");
+    if (!code || isNaN(stars) || stars <= 0) {
+      await bot.sendMessage(chatId, "❌ Формат: <code>/addpromo КОД КОЛИЧЕСТВО</code>\nПример: <code>/addpromo BONUS50 50</code>", { parse_mode: "HTML" });
+      return;
+    }
+    await db.insert(botPromocodesTable).values({ code, bonusStars: stars });
+    await bot.sendMessage(chatId, `✅ Промокод <b>${code}</b> на ${stars} ⭐️ успешно создан!`, { parse_mode: "HTML" });
+    return;
   }
+
 }
 
 // ─── Admin state input handler ────────────────────────────────────────────────
