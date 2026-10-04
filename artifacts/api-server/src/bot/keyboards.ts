@@ -37,7 +37,6 @@ export const mainMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
     [{ text: "👤 Мій профіль" }, { text: "🛎 Служба підтримки" }],
     [{ text: "📦 Мої замовлення" }],
     [{ text: "🦊 Продати Stars" }],
-    [{ text: "🏆 Лідерборд покупців" }],
     ...customMenuButtonLabels.map((label) => [{ text: label }]),
   ],
   resize_keyboard: true,
