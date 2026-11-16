@@ -27,7 +27,8 @@ app.listen(port, (err) => {
   import("./bot/index")
     .then(({ configureTelegramDelivery }) => configureTelegramDelivery(app))
     .catch((e) => {
-      logger.error({ e }, "Failed to start Telegram bot");
+      logger.error({ err: e }, "Failed to start Telegram bot");
+      console.error(e);
       process.exit(1);
-    });
+    });  
 });
