@@ -37,6 +37,7 @@ import {
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 import { getCustomButtons, refreshCustomMenuButtons } from "./customButtons";
 import { processBonusWithdrawal } from "./bonusWithdrawals";
+import { dispatchStarsOrder, startTonExpressPoller } from "./tonexpress";
 
 const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
 const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
@@ -73,6 +74,9 @@ interface UserState {
   data: Record<string, unknown>;
 }
 const userStates = new Map<number, UserState>();
+export function setUserReviewState(telegramUserId: number, orderId: number) {
+  setState(telegramUserId, "await_review_rating", { orderId });
+}
 
 function setState(chatId: number, step: string, data: Record<string, unknown> = {}) {
   userStates.set(chatId, { step, data });
@@ -1866,12 +1870,13 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       const userMsg = isConfirm
         ? order.type === "premium"
           ? `🎉 <b>ПОКУПКУ TELEGRAM PREMIUM ПІДТВЕРДЖЕНО!</b>\n\n💎 Тариф: <b>${order.adminNote || "Telegram Premium"}</b>\n💰 Сума: <b>${order.amount} грн</b>\n🕒 Час підтвердження: <b>${confirmedAt}</b>\n📋 Замовлення: <b>#${orderId}</b>\n\n✨ Дякуємо за покупку!`
-          : `🎉 <b>ЗАМОВЛЕННЯ ПІДТВЕРДЖЕНО!</b>\n\n⭐ Оформлено: <b>${order.stars} Stars</b>\n🕒 Час: <b>${confirmedAt}</b>\n📋 Замовлення: <b>#${orderId}</b>${Number(order.bonusStarsUsed ?? 0) > 0 ? `\n🎁 Бонусами використано: <b>${order.bonusStarsUsed} ⭐️</b>` : ""}`
+          : `✅ <b>ОПЛАТУ ЗАМОВЛЕННЯ #${orderId} ПІДТВЕРДЖЕНО!</b>\n\n⭐ Кількість: <b>${order.stars} Stars</b>\n🕒 Час: <b>${confirmedAt}</b>${Number(order.bonusStarsUsed ?? 0) > 0 ? `\n🎁 Бонусами використано: <b>${order.bonusStarsUsed} ⭐️</b>` : ""}\n\n⏳ Зірки відправлено в чергу на автоматичне зарахування. Зазвичай це займає 10–60 секунд.`
+
         : `❌ Ваше замовлення #${orderId} відхилено.\n\nЯкщо є питання — зверніться до підтримки.`;
       try {
         await bot.sendMessage(user.telegramId, userMsg, { parse_mode: "HTML", reply_markup: mainMenuKeyboard() });
         // Ask for review after confirmed order
-        if (isConfirm && !wasAlreadyConfirmed) {
+        if (isConfirm && !wasAlreadyConfirmed && order.type !== "stars") {
           const userId = Number(user.telegramId);
           setState(userId, "await_review_rating", { orderId });
           await bot.sendMessage(
@@ -1881,7 +1886,10 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
           );
         }
       } catch {}
+    }    if (isConfirm && order.type === "stars") {
+      void dispatchStarsOrder(orderId);
     }
+
 
     await bot.sendMessage(
       chatId,
@@ -1919,6 +1927,7 @@ process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
 
 export async function configureTelegramDelivery(app: Express) {
+    void startTonExpressPoller();
   if (!USE_WEBHOOK) {
     logger.info(
       { botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length },
