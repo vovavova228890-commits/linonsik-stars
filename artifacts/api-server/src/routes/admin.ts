@@ -119,6 +119,7 @@ router.patch("/orders/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const wasAlreadyConfirmed = existing[0].status === "confirmed";
   const updates: Partial<typeof botOrdersTable.$inferInsert> = {};
   if (status) updates.status = status;
   if (adminNote !== undefined) updates.adminNote = adminNote;
@@ -132,14 +133,29 @@ router.patch("/orders/:id", async (req, res): Promise<void> => {
       const { mainMenuKeyboard } = await import("../bot/keyboards");
       const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.id, updated.userId));
       if (user) {
+        if (status === "confirmed" && !wasAlreadyConfirmed && Number(updated.bonusStarsUsed ?? 0) > 0) {
+          const nextBalance = Math.max(0, Number(user.balance) - Number(updated.bonusStarsUsed));
+          await db
+            .update(botUsersTable)
+            .set({ balance: String(nextBalance) })
+            .where(eq(botUsersTable.id, user.id));
+        }
+
         const msg =
           status === "confirmed"
-            ? `✅ Ваше замовлення #${id} підтверджено!\n⭐ ${updated.stars} зірок буде нараховано найближчим часом.`
+            ? updated.type === "stars"
+              ? `✅ Оплату замовлення #${id} підтверджено!\n⭐ ${updated.stars} зірок передано на автоматичне зарахування.`
+              : `✅ Ваше замовлення #${id} підтверджено!`
             : `❌ Ваше замовлення #${id} відхилено.\n\n${adminNote ? "Причина: " + adminNote : "Зверніться до підтримки."}`;
         await bot.sendMessage(user.telegramId, msg, { reply_markup: mainMenuKeyboard() });
       }
     } catch (e) {
       logger.warn({ e }, "Failed to notify user about order update");
+    }
+
+    if (status === "confirmed" && updated.type === "stars") {
+      const { dispatchStarsOrder } = await import("../bot/tonexpress");
+      void dispatchStarsOrder(id);
     }
   }
 
@@ -149,6 +165,7 @@ router.patch("/orders/:id", async (req, res): Promise<void> => {
     createdAt: updated.createdAt.toISOString(),
   });
 });
+
 
 // GET /api/admin/bonus-withdrawals
 router.get("/bonus-withdrawals", async (req, res): Promise<void> => {
