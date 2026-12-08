@@ -16,6 +16,10 @@ export const botOrdersTable = pgTable(botTableName("bot_orders"), {
   receiptFileId: text("receipt_file_id"),
   adminNote: text("admin_note"),
   forUsername: text("for_username"), // when buying for a friend
+  tonexpressOrderId: integer("tonexpress_order_id"),
+  tonexpressExtId: text("tonexpress_ext_id").unique(),
+  tonexpressStatus: text("tonexpress_status"), // 'submitting' | 'queued' | 'processing' | 'done' | 'failed' | 'review'
+  tonexpressError: text("tonexpress_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
