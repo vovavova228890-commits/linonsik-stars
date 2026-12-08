@@ -297,53 +297,7 @@ export async function dispatchStarsOrder(orderId: number): Promise<void> {
     logger.warn({ orderId: claimed.id, starsCount }, "Cannot dispatch Stars: invalid stars count");
     await notifyAdminsAboutDelivery(
       `⚠️ <b>НЕ ВДАЛОСЯ ВІДПРАВИТИ STARS (Замовлення #${claimed.id})</b>\n\n` +
-      { orderId: order.id, currentStatus: order.tonexpressStatus },
-      "dispatchStarsOrder: already claimed or processed, skipping duplicate dispatch",
-    );
-    return;
-  }
-
-  const [user] = await db
-    .select()
-    .from(botUsersTable)
-    .where(eq(botUsersTable.id, claimed.userId))
-    .limit(1);
-
-  const targetUsername = normalizeUsername(claimed.forUsername || user?.username);
-  const starsCount = Number(claimed.stars ?? 0);
-
-  if (!targetUsername) {
-    await db
-      .update(botOrdersTable)
-      .set({
-        tonexpressStatus: "failed",
-        tonexpressError: "missing_username",
-      })
-      .where(eq(botOrdersTable.id, claimed.id));
-
-    logger.warn({ orderId: claimed.id }, "Cannot dispatch Stars: target user has no @username");
-    await notifyAdminsAboutDelivery(
-      `⚠️ <b>НЕ ВДАЛОСЯ ВІДПРАВИТИ STARS (Замовлення #${claimed.id})</b>\n\n` +
-        `👤 Клієнт: ${user?.firstName ?? "Користувач"} (ID: <code>${user?.telegramId ?? claimed.userId}</code>)\n` +
-        `⭐ Кількість: <b>${starsCount} Stars</b>\n` +
-        `❌ Причина: У отримувача не встановлено <b>@username</b> у Telegram.\n\n` +
-        `Запит у TonExpress не надсилався. Зв'яжіться з покупцем для уточнення @username.`,
-    );
-    return;
-  }
-
-  if (!Number.isInteger(starsCount) || starsCount < 50 || starsCount > 10000) {
-    await db
-      .update(botOrdersTable)
-      .set({
-        tonexpressStatus: "failed",
-        tonexpressError: "bad_stars",
-      })
-      .where(eq(botOrdersTable.id, claimed.id));
-
-    logger.warn({ orderId: claimed.id, starsCount }, "Cannot dispatch Stars: invalid stars count");
-    await notifyAdminsAboutDelivery(
-      `⚠️ <b>НЕ ВДАЛОСЯ ВІДПРАВИТИ STARS (Замовлення #${claimed.id})</b>\n\n` +
+      
         `❌ Причина: Некоректна кількість зірок (<b>${starsCount}</b>). TonExpress приймає від 50 до 10 000 Stars.`,
     );
     return;
