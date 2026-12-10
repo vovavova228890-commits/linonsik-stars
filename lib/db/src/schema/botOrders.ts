@@ -20,6 +20,7 @@ export const botOrdersTable = pgTable(botTableName("bot_orders"), {
   tonexpressExtId: text("tonexpress_ext_id").unique(),
   tonexpressStatus: text("tonexpress_status"), // 'submitting' | 'queued' | 'processing' | 'done' | 'failed' | 'review'
   tonexpressError: text("tonexpress_error"),
+   monoTxId: text("mono_tx_id").unique(), 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
