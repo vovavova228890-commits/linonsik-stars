@@ -6,9 +6,9 @@ import { dispatchStarsOrder } from "./tonexpress";
 
 const MONOBANK_API_BASE = "https://api.monobank.ua";
 const MONOBANK_TOKEN = (process.env.MONOBANK_TOKEN ?? "").trim();
-const MONOBANK_ACCOUNT_ID = (process.env.MONOBANK_ACCOUNT_ID ?? "0").trim() || "0";
+const MONOBANK_ACCOUNT_ID = (process.env.MONOBANK_ACCOUNT_ID ?? "").trim();
 const POLL_INTERVAL_MS = 65_000;
-const ORDER_MATCH_WINDOW_MS = 35 * 60 * 1000;
+const ORDER_MATCH_WINDOW_MS = 40 * 60 * 1000;
 
 interface MonoStatementItem {
   id: string;
@@ -17,6 +17,16 @@ interface MonoStatementItem {
   amount: number;
   operationAmount: number;
   currencyCode: number;
+}
+
+interface MonoAccount {
+  id: string;
+  currencyCode: number;
+  type: string;
+}
+
+interface MonoClientInfo {
+  accounts?: MonoAccount[];
 }
 
 async function notifyAdmins(text: string) {
@@ -52,12 +62,45 @@ async function ensureMonoColumn() {
   }
 }
 
+let cachedUahAccountIds: string[] | null = null;
+let lastApiCallAt = 0;
 const warnedDuplicateAmounts = new Set<string>();
-async function checkMonobankPayments() {
-  if (!MONOBANK_TOKEN) return;
+async function getMonobankUahAccountIds(): Promise<string[]> {
+  if (MONOBANK_ACCOUNT_ID) return [MONOBANK_ACCOUNT_ID];
+  if (cachedUahAccountIds && cachedUahAccountIds.length > 0) return cachedUahAccountIds;
+
+  try {
+    const res = await fetch(`${MONOBANK_API_BASE}/personal/client-info`, {
+      headers: { "X-Token": MONOBANK_TOKEN },
+    });
+    if (res.ok) {
+      const info = (await res.json()) as MonoClientInfo;
+      const uahAccounts = (info.accounts ?? [])
+        .filter((a) => a.currencyCode === 980)
+        .map((a) => a.id);
+      if (uahAccounts.length > 0) {
+        cachedUahAccountIds = uahAccounts;
+        logger.info({ count: uahAccounts.length }, "Loaded Monobank UAH accounts");
+        return uahAccounts;
+      }
+    } else {
+      logger.warn({ status: res.status }, "Failed to fetch Monobank client-info, falling back to account 0");
+    }
+  } catch (e) {
+    logger.warn({ e }, "Error fetching Monobank client-info");
+  }
+  return ["0"];
+}
+
+export async function checkMonobankPayments(manualTrigger = false): Promise<{
+  checked: boolean;
+  confirmedOrderIds: number[];
+  rateLimited?: boolean;
+}> {
+  if (!MONOBANK_TOKEN) return { checked: false, confirmedOrderIds: [] };
 
   const isEnabled = (await getSetting("monoAutoCheck")) === "1";
-  if (!isEnabled) return;
+  if (!isEnabled) return { checked: false, confirmedOrderIds: [] };
 
   const cutoffDate = new Date(Date.now() - ORDER_MATCH_WINDOW_MS);
   const pendingMonoOrders = await db
@@ -73,38 +116,54 @@ async function checkMonobankPayments() {
     )
     .orderBy(asc(botOrdersTable.createdAt));
 
-  if (pendingMonoOrders.length === 0) return;
+  if (pendingMonoOrders.length === 0) {
+    return { checked: true, confirmedOrderIds: [] };
+  }
 
+  // Respect Monobank 60s rate limit
+  if (Date.now() - lastApiCallAt < 61_000) {
+    return { checked: false, confirmedOrderIds: [], rateLimited: manualTrigger };
+  }
+  lastApiCallAt = Date.now();
+
+  const accountIds = await getMonobankUahAccountIds();
   const fromSec = Math.floor((Date.now() - ORDER_MATCH_WINDOW_MS) / 1000);
   const toSec = Math.floor(Date.now() / 1000);
 
-  const response = await fetch(
-    `${MONOBANK_API_BASE}/personal/statement/${encodeURIComponent(MONOBANK_ACCOUNT_ID)}/${fromSec}/${toSec}`,
-    {
-      headers: {
-        "X-Token": MONOBANK_TOKEN,
-      },
-    },
-  );
+  const incomingUah: MonoStatementItem[] = [];
+  for (let i = 0; i < accountIds.length; i++) {
+    if (i > 0) {
+      await new Promise((r) => setTimeout(r, 61_000));
+      lastApiCallAt = Date.now();
+    }
+    const accId = accountIds[i];
+    const response = await fetch(
+      `${MONOBANK_API_BASE}/personal/statement/${encodeURIComponent(accId)}/${fromSec}/${toSec}`,
+      { headers: { "X-Token": MONOBANK_TOKEN } },
+    );
 
-  if (response.status === 429) {
-    logger.warn("Monobank API rate limit (429), will retry on next tick");
-    return;
+    if (response.status === 429) {
+      logger.warn({ accId }, "Monobank API rate limit (429)");
+      return { checked: false, confirmedOrderIds: [], rateLimited: true };
+    }
+
+    if (!response.ok) {
+      const errText = await response.text();
+      logger.error({ status: response.status, accId, body: errText.slice(0, 200) }, "Monobank API error");
+      continue;
+    }
+
+    const statements = (await response.json()) as MonoStatementItem[];
+    for (const s of statements) {
+      if (s.amount > 0 && s.currencyCode === 980 && Boolean(s.id)) {
+        incomingUah.push(s);
+      }
+    }
   }
 
-  if (!response.ok) {
-    const errText = await response.text();
-    logger.error({ status: response.status, body: errText.slice(0, 200) }, "Monobank API error");
-    return;
+  if (incomingUah.length === 0) {
+    return { checked: true, confirmedOrderIds: [] };
   }
-
-  const statements = (await response.json()) as MonoStatementItem[];
-  const incomingUah = statements.filter(
-    (s) => s.amount > 0 && s.currencyCode === 980 && Boolean(s.id),
-  );
-
-  if (incomingUah.length === 0) return;
-
   const ordersByKopiykas = new Map<number, typeof pendingMonoOrders>();
   for (const order of pendingMonoOrders) {
     const kop = Math.round(parseFloat(String(order.amount)) * 100);
@@ -113,6 +172,9 @@ async function checkMonobankPayments() {
     list.push(order);
     ordersByKopiykas.set(kop, list);
   }
+
+  const confirmedOrderIds: number[] = [];
+
   for (const tx of incomingUah) {
     const matchingOrders = ordersByKopiykas.get(tx.amount);
     if (!matchingOrders || matchingOrders.length === 0) continue;
@@ -126,7 +188,7 @@ async function checkMonobankPayments() {
     if (alreadyUsed.length > 0) continue;
 
     const eligible = matchingOrders.filter(
-      (o) => new Date(o.createdAt).getTime() <= tx.time * 1000 + 90_000,
+      (o) => new Date(o.createdAt).getTime() <= tx.time * 1000 + 10 * 60_000,
     );
 
     if (eligible.length === 0) continue;
@@ -167,6 +229,7 @@ async function checkMonobankPayments() {
 
     if (!confirmedOrder) continue;
 
+    confirmedOrderIds.push(confirmedOrder.id);
     ordersByKopiykas.set(
       tx.amount,
       matchingOrders.filter((o) => o.id !== targetOrder.id),
@@ -202,7 +265,7 @@ async function checkMonobankPayments() {
         if (confirmedOrder.type === "stars") {
           await bot.sendMessage(
             user.telegramId,
-            `✅ <b>ОПЛАТУ ЗАМОВЛЕННЯ #${confirmedOrder.id} АВТОМАТИЧНО ПІДТВЕРДЖЕНО!</b>\n\n` +
+            `✅ <b>ОПЛАТУ ЗАМОВЛЕННЯ #${confirmedOrder.id} ПІДТВЕРДЖЕНО!</b>\n\n` +
               `⭐ Кількість: <b>${confirmedOrder.stars} Stars</b>\n` +
               `💰 Сума: <b>${confirmedOrder.amount} грн</b>\n\n` +
               `⏳ Зірки відправлено в чергу на автоматичне зарахування (10–60 секунд).`,
@@ -211,7 +274,7 @@ async function checkMonobankPayments() {
         } else {
           await bot.sendMessage(
             user.telegramId,
-            `🎉 <b>ОПЛАТУ ЗАМОВЛЕННЯ #${confirmedOrder.id} АВТОМАТИЧНО ПІДТВЕРДЖЕНО!</b>\n\n` +
+            `🎉 <b>ОПЛАТУ ЗАМОВЛЕННЯ #${confirmedOrder.id} ПІДТВЕРДЖЕНО!</b>\n\n` +
               `💰 Сума: <b>${confirmedOrder.amount} грн</b>\n✨ Дякуємо за покупку!`,
             { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
           );
@@ -241,6 +304,8 @@ async function checkMonobankPayments() {
       void dispatchStarsOrder(confirmedOrder.id);
     }
   }
+
+  return { checked: true, confirmedOrderIds };
 }
 
 let monoTimer: NodeJS.Timeout | null = null;
@@ -259,7 +324,7 @@ export async function startMonobankPoller() {
   monoTimer = setInterval(() => {
     if (isMonoChecking) return;
     isMonoChecking = true;
-    void checkMonobankPayments().finally(() => {
+    void checkMonobankPayments(false).finally(() => {
       isMonoChecking = false;
     });
   }, POLL_INTERVAL_MS);
