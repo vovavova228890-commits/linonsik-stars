@@ -37,7 +37,13 @@ import {
 import { getSetting, setSetting, getAllSettings, starsPrice } from "./settings";
 import { getCustomButtons, refreshCustomMenuButtons } from "./customButtons";
 import { processBonusWithdrawal } from "./bonusWithdrawals";
-import { dispatchStarsOrder, startTonExpressPoller } from "./tonexpress";
+import {
+  dispatchStarsOrder,
+  startTonExpressPoller,
+  startManualStarsCheck,
+  retryStarsOrder,
+  markStarsOrderManualDone,
+} from "./tonexpress";
 
 const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
 const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
@@ -1900,6 +1906,25 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     );
     return;
   }
+   if (
+    data.startsWith("admin_manual_check:") ||
+    data.startsWith("admin_retry_stars:") ||
+    data.startsWith("admin_manual_done:")
+  ) {
+    if (!isAdmin(chatId)) {
+      await bot.sendMessage(chatId, "⛔ Немає доступу.");
+      return;
+    }
+    const orderId = parseInt(data.split(":")[1], 10);
+    const result = data.startsWith("admin_manual_check:")
+      ? await startManualStarsCheck(orderId)
+      : data.startsWith("admin_retry_stars:")
+        ? await retryStarsOrder(orderId)
+        : await markStarsOrderManualDone(orderId);
+
+    await bot.sendMessage(chatId, result.message, { reply_markup: adminMenuKeyboard(chatId) });
+    return;
+  } 
 }
 
 // ─── Polling error handler ────────────────────────────────────────────────────
