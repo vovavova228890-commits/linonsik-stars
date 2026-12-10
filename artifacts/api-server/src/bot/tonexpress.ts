@@ -70,7 +70,10 @@ async function tonExpressRequest(path: string, init?: RequestInit): Promise<TonE
   return data;
 }
 
-async function notifyAdminsAboutDelivery(text: string) {
+async function notifyAdminsAboutDelivery(
+  text: string,
+  buttons?: Array<Array<{ text: string; callback_data: string }>>,
+) {
   try {
     const { bot } = await import("./index");
     const adminEnvName = process.env.BOT_INSTANCE === "second" ? "ADMIN_IDS_SECOND" : "ADMIN_IDS";
@@ -81,7 +84,10 @@ async function notifyAdminsAboutDelivery(text: string) {
 
     for (const adminId of adminIds) {
       try {
-        await bot.sendMessage(adminId, text, { parse_mode: "HTML" });
+        await bot.sendMessage(adminId, text, {
+          parse_mode: "HTML",
+          ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+        });
       } catch (e) {
         logger.warn({ e, adminId }, "Failed to send TonExpress admin alert");
       }
@@ -89,6 +95,15 @@ async function notifyAdminsAboutDelivery(text: string) {
   } catch (e) {
     logger.error({ e }, "Failed to load bot for admin alert");
   }
+}
+
+function failedOrderButtons(orderId: number) {
+  return [
+    [
+      { text: "🔄 Повторити автовидачу", callback_data: `admin_retry_stars:${orderId}` },
+      { text: "✅ Видано вручну", callback_data: `admin_manual_done:${orderId}` },
+    ],
+  ];
 }
 
 async function handleOrderFinalized(
@@ -184,6 +199,7 @@ async function handleOrderFinalized(
         `🎯 Отримувач: <b>${order.forUsername ? `@${order.forUsername.replace(/^@/, "")}` : user?.username ? `@${user.username}` : "не вказано"}</b>\n` +
         `⚠️ Причина: <code>${formatError(errCode)}</code>\n\n` +
         `ℹ️ Кошти в TON автоматично повернулися на баланс TonExpress. Потрібне ручне втручання адміністратора.`,
+            failedOrderButtons(order.id),
     );
     return;
   }
@@ -281,6 +297,7 @@ export async function dispatchStarsOrder(orderId: number): Promise<void> {
         `⭐ Кількість: <b>${starsCount} Stars</b>\n` +
         `❌ Причина: У отримувача не встановлено <b>@username</b> у Telegram.\n\n` +
         `Запит у TonExpress не надсилався. Зв'яжіться з покупцем для уточнення @username.`,
+            failedOrderButtons(claimed.id),
     );
     return;
   }
@@ -299,6 +316,7 @@ export async function dispatchStarsOrder(orderId: number): Promise<void> {
       `⚠️ <b>НЕ ВДАЛОСЯ ВІДПРАВИТИ STARS (Замовлення #${claimed.id})</b>\n\n` +
       
         `❌ Причина: Некоректна кількість зірок (<b>${starsCount}</b>). TonExpress приймає від 50 до 10 000 Stars.`,
+            failedOrderButtons(claimed.id),
     );
     return;
   }
@@ -342,6 +360,7 @@ async function submitToTonExpress(
           `🎯 Отримувач: <b>${targetUsername}</b>\n` +
           `⭐ Кількість: <b>${starsCount} Stars</b>\n` +
           `⚠️ Помилка API: <code>${formatError(errCode)}</code>`,
+                failedOrderButtons(order.id),
       );
       return;
     }
@@ -445,4 +464,159 @@ export async function startTonExpressPoller() {
   pollTimer = setInterval(() => {
     void pollPendingTonExpressOrders();
   }, POLL_INTERVAL_MS);
+}
+export async function startManualStarsCheck(orderId: number): Promise<{ ok: boolean; message: string }> {
+  const [order] = await db
+    .select()
+    .from(botOrdersTable)
+    .where(eq(botOrdersTable.id, orderId))
+    .limit(1);
+
+  if (!order) {
+    return { ok: false, message: "❌ Замовлення не знайдено." };
+  }
+  if (order.tonexpressStatus === "done") {
+    return { ok: false, message: "ℹ️ Це замовлення вже виконано." };
+  }
+
+  await db
+    .update(botOrdersTable)
+    .set({
+      tonexpressStatus: "manual_check",
+      tonexpressError: null,
+    })
+    .where(eq(botOrdersTable.id, order.id));
+
+  const [user] = await db
+    .select()
+    .from(botUsersTable)
+    .where(eq(botUsersTable.id, order.userId))
+    .limit(1);
+
+  const recipient = order.forUsername
+    ? `@${order.forUsername.replace(/^@/, "")}`
+    : user?.username
+      ? `@${user.username}`
+      : "не вказано";
+
+  await notifyAdminsAboutDelivery(
+    `🔍 <b>ЗАМОВЛЕННЯ #${order.id} НА РУЧНІЙ ПЕРЕВІРЦІ</b>\n\n` +
+      `👤 Клієнт: ${user ? `@${user.username ?? user.firstName} (ID: <code>${user.telegramId}</code>)` : order.userId}\n` +
+      `🎯 Отримувач: <b>${recipient}</b>\n` +
+      `⭐ Кількість: <b>${order.stars ?? 0} Stars</b>\n` +
+      `💰 Сума: <b>${order.amount} грн</b>\n\n` +
+      `ℹ️ Запит у TonExpress <b>не</b> надсилався. Перевірте оплату та оберіть дію нижче:`,
+    [
+      [
+        { text: "✅ Видано вручну", callback_data: `admin_manual_done:${order.id}` },
+        { text: "🤖 Відправити через API", callback_data: `admin_confirm:${order.id}` },
+      ],
+      [
+        { text: "❌ Відхилити замовлення", callback_data: `admin_reject:${order.id}` },
+      ],
+    ],
+  );
+
+  return { ok: true, message: `🔍 Замовлення #${order.id} переведено на ручну перевірку (без відправки в API).` };
+}
+export async function retryStarsOrder(orderId: number): Promise<{ ok: boolean; message: string }> {
+  const [order] = await db
+    .select()
+    .from(botOrdersTable)
+    .where(eq(botOrdersTable.id, orderId))
+    .limit(1);
+
+  if (!order || order.type !== "stars") {
+    return { ok: false, message: "❌ Замовлення не знайдено." };
+  }
+  if (order.tonexpressStatus === "done") {
+    return { ok: false, message: "ℹ️ Це замовлення вже виконано." };
+  }
+  if (order.tonexpressStatus && !["failed", "manual_check"].includes(order.tonexpressStatus)) {
+    return { ok: false, message: `⏳ Замовлення зараз у статусі "${order.tonexpressStatus}", повтор заборонено.` };
+  }
+
+  const newExtId = `linonsik-stars-${order.id}-r${Date.now()}`;
+  await db
+    .update(botOrdersTable)
+    .set({
+      status: "confirmed",
+      tonexpressStatus: null,
+      tonexpressOrderId: null,
+      tonexpressError: null,
+      tonexpressExtId: newExtId,
+    })
+    .where(eq(botOrdersTable.id, order.id));
+
+  void dispatchStarsOrder(order.id);
+  return { ok: true, message: `🔄 Замовлення #${order.id} повторно відправлено в TonExpress.` };
+}
+
+export async function markStarsOrderManualDone(orderId: number): Promise<{ ok: boolean; message: string }> {
+  const [order] = await db
+    .select()
+    .from(botOrdersTable)
+    .where(eq(botOrdersTable.id, orderId))
+    .limit(1);
+
+  if (!order) {
+    return { ok: false, message: "❌ Замовлення не знайдено." };
+  }
+  if (order.tonexpressStatus === "done") {
+    return { ok: false, message: "ℹ️ Це замовлення вже відмічено як виконане." };
+  }
+
+  const wasAlreadyConfirmed = order.status === "confirmed";
+
+  await db
+    .update(botOrdersTable)
+    .set({
+      status: "confirmed",
+      tonexpressStatus: "done",
+      tonexpressError: null,
+    })
+    .where(eq(botOrdersTable.id, order.id));
+
+  const [user] = await db
+    .select()
+    .from(botUsersTable)
+    .where(eq(botUsersTable.id, order.userId))
+    .limit(1);
+
+  if (user) {
+    if (!wasAlreadyConfirmed && Number(order.bonusStarsUsed ?? 0) > 0) {
+      const nextBalance = Math.max(0, Number(user.balance) - Number(order.bonusStarsUsed));
+      await db
+        .update(botUsersTable)
+        .set({ balance: String(nextBalance) })
+        .where(eq(botUsersTable.id, user.id));
+    }
+
+    try {
+      const { bot, setUserReviewState } = await import("./index");
+      const { mainMenuKeyboard, starsRatingKeyboard } = await import("./keyboards");
+      const recipientText = order.forUsername ? ` для @${order.forUsername.replace(/^@/, "")}` : "";
+
+      await bot.sendMessage(
+        user.telegramId,
+        `🌟 <b>ЗІРКИ УСПІШНО ЗАРАХОВАНО!</b>\n\n` +
+          `⭐ Нараховано: <b>${order.stars} Stars</b>${recipientText}\n` +
+          `📋 Замовлення: <b>#${order.id}</b>\n\n` +
+          `✨ Дякуємо за покупку!`,
+        { parse_mode: "HTML", reply_markup: mainMenuKeyboard() },
+      );
+
+      setUserReviewState(Number(user.telegramId), order.id);
+      await bot.sendMessage(
+        user.telegramId,
+        `✨ Будь ласка, залиште відгук за замовлення #${order.id} — за нього ви отримаєте <b>+1 ⭐️</b>:`,
+        { parse_mode: "HTML", reply_markup: starsRatingKeyboard() },
+      );
+    } catch (e) {
+      logger.warn({ e, orderId: order.id }, "Failed to notify user on manual Stars completion");
+      return { ok: true, message: `✅ Замовлення #${order.id} виконано вручну, але не вдалося надіслати сповіщення клієнту.` };
+    }
+  }
+
+  return { ok: true, message: `✅ Замовлення #${order.id} відмічено як видане вручну. Клієнту надіслано сповіщення та запит на відгук.` };
 }
