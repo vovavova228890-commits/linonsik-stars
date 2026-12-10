@@ -97,8 +97,12 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
       { text: "✅ Підтвердити замовлення", callback_data: `admin_confirm:${orderId}` },
       { text: "❌ Відхилити замовлення", callback_data: `admin_reject:${orderId}` },
     ],
+    [
+      { text: "🔍 Ручна перевірка", callback_data: `admin_manual_check:${orderId}` },
+    ],
   ],
 });
+
 
 export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMarkup => ({
   ...(() => {
