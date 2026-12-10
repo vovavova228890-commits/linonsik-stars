@@ -44,6 +44,7 @@ import {
   retryStarsOrder,
   markStarsOrderManualDone,
 } from "./tonexpress";
+import { startMonobankPoller } from "./monobank";
 
 const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
 const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
@@ -1070,6 +1071,23 @@ async function handleMessage(msg: TelegramBot.Message) {
     );
     return;
   }
+  if (text === "🐱 Автоперевірка Mono") {
+    const current = (await getSetting("monoAutoCheck")) === "1";
+    const nextValue = current ? "0" : "1";
+    await setSetting("monoAutoCheck", nextValue);
+    const hasToken = Boolean(process.env.MONOBANK_TOKEN?.trim());
+    await bot.sendMessage(
+      chatId,
+      nextValue === "1"
+        ? `🐱 Автоперевірку оплат MonoBank <b>УВІМКНЕНО 🟢</b>\n\n` +
+            (hasToken
+              ? `✅ Токен <code>MONOBANK_TOKEN</code> підключено. Бот перевірятиме нові надходження кожні 65 секунд.`
+              : `⚠️ <b>Увага:</b> змінна <code>MONOBANK_TOKEN</code> не задана в налаштуваннях сервера (Render)! Додайте її, щоб перевірка запрацювала.`)
+        : `🐱 Автоперевірку оплат MonoBank <b>ВИМКНЕНО 🔴</b>\n\nУсі замовлення підтверджуються вручну.`,
+      { parse_mode: "HTML", reply_markup: adminMenuKeyboard(chatId) }
+    );
+    return;
+  }
 
   if (text === "🍎 Змінити карту ПриватБанку") {
     setState(chatId, "admin_set_privat_card", {});
@@ -1953,6 +1971,7 @@ process.once("SIGINT", () => void shutdown("SIGINT"));
 
 export async function configureTelegramDelivery(app: Express) {
     void startTonExpressPoller();
+    void startMonobankPoller();
   if (!USE_WEBHOOK) {
     logger.info(
       { botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length },
