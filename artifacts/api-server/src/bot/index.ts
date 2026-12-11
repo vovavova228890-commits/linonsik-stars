@@ -403,7 +403,10 @@ function parseRequiredChannels(raw: string): RequiredChannel[] {
     .map((line) => {
       const [rawId, rawUrl] = line.split("|").map((part) => part.trim());
       const url =
-        rawUrl || (rawId.startsWith("@") ? "https://t.me" + rawId.slice(1) : "");
+                rawUrl ||
+        (rawId.startsWith("@")
+          ? ["https:/", "t.me", rawId.slice(1)].join("/")
+          : "");
       return { id: rawId, url };
     })
     .filter((ch) => Boolean(ch.id));
