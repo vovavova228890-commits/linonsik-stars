@@ -1,5 +1,5 @@
 import { db, botOrdersTable, botUsersTable } from "@workspace/db";
-import { and, asc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { getSetting } from "./settings";
 import { dispatchStarsOrder } from "./tonexpress";
@@ -9,6 +9,7 @@ const MONOBANK_TOKEN = (process.env.MONOBANK_TOKEN ?? "").trim();
 const MONOBANK_ACCOUNT_ID = (process.env.MONOBANK_ACCOUNT_ID ?? "").trim();
 const POLL_INTERVAL_MS = 65_000;
 const ORDER_MATCH_WINDOW_MS = 40 * 60 * 1000;
+const AUTO_CANCEL_MS = 10 * 60 * 1000;
 
 interface MonoStatementItem {
   id: string;
@@ -91,6 +92,29 @@ async function getMonobankUahAccountIds(): Promise<string[]> {
   }
   return ["0"];
 }
+async function cancelExpiredMonoOrders() {
+  const cutoffDate = new Date(Date.now() - AUTO_CANCEL_MS);
+  const cancelled = await db
+    .update(botOrdersTable)
+    .set({
+      status: "rejected",
+      adminNote: "Автоскасування: не сплачено за 10 хв",
+    })
+    .where(
+      and(
+        eq(botOrdersTable.paymentMethod, "mono"),
+        eq(botOrdersTable.status, "pending"),
+        isNull(botOrdersTable.monoTxId),
+        isNull(botOrdersTable.receiptFileId),
+        lt(botOrdersTable.createdAt, cutoffDate),
+      ),
+    )
+    .returning({ id: botOrdersTable.id });
+
+  if (cancelled.length > 0) {
+    logger.info({ ids: cancelled.map((o) => o.id) }, "Auto-cancelled expired mono orders");
+  }
+}
 
 export async function checkMonobankPayments(manualTrigger = false): Promise<{
   checked: boolean;
@@ -101,6 +125,7 @@ export async function checkMonobankPayments(manualTrigger = false): Promise<{
 
   const isEnabled = (await getSetting("monoAutoCheck")) === "1";
   if (!isEnabled) return { checked: false, confirmedOrderIds: [] };
+  await cancelExpiredMonoOrders();
 
   const cutoffDate = new Date(Date.now() - ORDER_MATCH_WINDOW_MS);
   const pendingMonoOrders = await db
