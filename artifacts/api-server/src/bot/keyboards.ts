@@ -122,6 +122,7 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
     [{ text: "🍎 Змінити карту ПриватБанку" }, { text: "🐱 Змінити карту MonoBank" }],
     [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
         [{ text: "🐱 Автоперевірка Mono" }],
+        [{ text: "🔒 Канали підписки" }],
     [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
     [{ text: "🏠 Головне меню" }],
     ...miniAppRow,
