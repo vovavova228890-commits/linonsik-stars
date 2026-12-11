@@ -44,7 +44,7 @@ import {
   retryStarsOrder,
   markStarsOrderManualDone,
 } from "./tonexpress";
-import { startMonobankPoller } from "./monobank";
+import { startMonobankPoller, checkMonobankPayments } from "./monobank";
 
 const BOT_INSTANCE = process.env.BOT_INSTANCE === "second" ? "second" : "primary";
 const tokenEnvName = BOT_INSTANCE === "second" ? "BOT_TOKEN_SECOND" : "BOT_TOKEN";
@@ -479,22 +479,37 @@ async function handleMessage(msg: TelegramBot.Message) {
       minute: "2-digit",
     }).format(new Date());
 
-    const user = await ensureUser(msg);
-    const [order] = await db
-      .insert(botOrdersTable)
-      .values({
-        userId: user.id,
-        type: isPremium ? "premium" : "stars",
-        stars: isPremium ? null : Number(stars),
-        bonusStarsUsed: isPremium ? 0 : Number((state.data as any).bonusStarsUsed ?? 0),
-        amount: String(amount),
-        paymentMethod: String(paymentMethod),
-        receiptFileId: fileId,
-        adminNote: isPremium ? String(premiumLabel || "Telegram Premium") : null,
-        forUsername: forWhom === "friend" ? String(friendUsername) : null,
-        status: "pending",
-      })
-      .returning();
+        const user = await ensureUser(msg);
+    const existingOrderId = Number((state.data as any).existingOrderId ?? 0);
+    let order: typeof botOrdersTable.$inferSelect | undefined;
+
+    if (existingOrderId > 0) {
+      const [updatedExisting] = await db
+        .update(botOrdersTable)
+        .set({ receiptFileId: fileId })
+        .where(and(eq(botOrdersTable.id, existingOrderId), eq(botOrdersTable.userId, user.id)))
+        .returning();
+      order = updatedExisting;
+    }
+
+    if (!order) {
+      const [inserted] = await db
+        .insert(botOrdersTable)
+        .values({
+          userId: user.id,
+          type: isPremium ? "premium" : "stars",
+          stars: isPremium ? null : Number(stars),
+          bonusStarsUsed: isPremium ? 0 : Number((state.data as any).bonusStarsUsed ?? 0),
+          amount: String(amount),
+          paymentMethod: String(paymentMethod),
+          receiptFileId: fileId,
+          adminNote: isPremium ? String(premiumLabel || "Telegram Premium") : null,
+          forUsername: forWhom === "friend" ? String(friendUsername) : null,
+          status: "pending",
+        })
+        .returning();
+      order = inserted;
+    }
 
     clearState(chatId);
     await bot.sendMessage(
@@ -1644,6 +1659,35 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       method === "privat" ? "🍎 ПриватБанк" : method === "mono" ? "🐱 МоноБанк" : "🏦 АБанк";
     const [card, recipient] = await Promise.all([getSetting(cardKey), getSetting("paymentRecipient")]);
 
+       const isMonoAuto = method === "mono" && (await getSetting("monoAutoCheck")) === "1";
+    let preCreatedOrderId: number | undefined;
+
+    if (isMonoAuto) {
+      const [dbUser] = await db
+        .select()
+        .from(botUsersTable)
+        .where(eq(botUsersTable.telegramId, String(chatId)))
+        .limit(1);
+
+      if (dbUser) {
+        const [createdOrder] = await db
+          .insert(botOrdersTable)
+          .values({
+            userId: dbUser.id,
+            type: productType === "premium" ? "premium" : "stars",
+            stars: productType === "premium" ? null : stars,
+            bonusStarsUsed: productType === "premium" ? 0 : bonusStarsUsed,
+            amount: String(amount),
+            paymentMethod: "mono",
+            adminNote: productType === "premium" ? String(premiumLabel || "Telegram Premium") : null,
+            forUsername: forWhom === "friend" ? friendUsername : null,
+            status: "pending",
+          })
+          .returning();
+        preCreatedOrderId = createdOrder?.id;
+      }
+    }
+
     setState(chatId, "await_receipt", {
       stars,
       forWhom,
@@ -1653,6 +1697,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       bonusStarsUsed,
       productType,
       premiumLabel,
+      ...(preCreatedOrderId ? { existingOrderId: preCreatedOrderId } : {}),
     });
 
     const forLabel = forWhom === "friend" ? ` для @${friendUsername}` : "";
@@ -1662,18 +1707,75 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         : `⭐ <b>${stars} зірок${forLabel}</b>`;
     await bot.sendMessage(
       chatId,
-      `✨ <b>ОПЛАТА ЗАМОВЛЕННЯ</b> ✨\n\n` +
+      `✨ <b>ОПЛАТА ЗАМОВЛЕННЯ${preCreatedOrderId ? ` #${preCreatedOrderId}` : ""}</b> ✨\n\n` +
         `${purchaseLabel}\n` +
         `🏦 Банк: <b>${methodLabel}</b>\n` +
         (bonusStarsUsed > 0 ? `🎁 У тому числі бонусами: <b>${bonusStarsUsed} ⭐️</b>\n` : "") +
         `💰 Сума до сплати: <b>${amount} грн</b>\n\n` +
         `💳 Номер картки: <code>${card || "не налаштовано"}</code>\n` +
         `👤 Отримувач: <b>${recipient || "не налаштовано"}</b>\n\n` +
-        `📸 Після оплати надішліть <b>скріншот/фото чека</b> у цей чат.`,
-      { parse_mode: "HTML", reply_markup: cancelKeyboard() }
+        (preCreatedOrderId
+          ? `⚡ Після оплати натисніть <b>«🔄 Перевірити оплату»</b> нижче (або надішліть скріншот чека).`
+          : `📸 Після оплати надішліть <b>скріншот/фото чека</b> у цей чат.`),
+      {
+        parse_mode: "HTML",
+        reply_markup: preCreatedOrderId
+          ? {
+              inline_keyboard: [
+                [{ text: "🔄 Перевірити оплату", callback_data: `check_mono_pay:${preCreatedOrderId}` }],
+              ],
+            }
+          : cancelKeyboard(),
+      }
     );
     return;
   }
+
+  if (data.startsWith("check_mono_pay:")) {
+    const orderId = parseInt(data.split(":")[1], 10);
+    const [order] = await db
+      .select()
+      .from(botOrdersTable)
+      .where(eq(botOrdersTable.id, orderId))
+      .limit(1);
+
+    if (!order) {
+      await bot.sendMessage(chatId, "❌ Замовлення не знайдено.");
+      return;
+    }
+
+    if (order.status === "confirmed") {
+      clearState(chatId);
+      await bot.sendMessage(chatId, `✅ Замовлення #${orderId} вже підтверджено!`, {
+        reply_markup: mainMenuKeyboard(),
+      });
+      return;
+    }
+
+    await bot.sendMessage(chatId, "⏳ Перевіряємо надходження платежу в MonoBank...");
+    const result = await checkMonobankPayments(true);
+
+    if (result.confirmedOrderIds.includes(orderId)) {
+      clearState(chatId);
+      return;
+    }
+
+    await bot.sendMessage(
+      chatId,
+      result.rateLimited
+        ? `⏳ Перевірка оновлюється раз на хвилину (обмеження банку).\n\nЗачекайте <b>30–60 секунд</b> і натисніть <b>«🔄 Перевірити оплату»</b> ще раз або надішліть скріншот чека.`
+        : `❌ Платіж на суму <b>${order.amount} грн</b> поки не знайдено у виписці.\n\nПереконайтеся, що переказ виконано на точну суму, зачекайте 15–30 секунд і натисніть кнопку ще раз (або надішліть фото чека).`,
+      {
+        parse_mode: "HTML",
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: "🔄 Перевірити оплату", callback_data: `check_mono_pay:${orderId}` }],
+          ],
+        },
+      },
+    );
+    return;
+  } 
 
   // ── Review rating selected ─────────────────────────────────────────────────
   if (data.startsWith("review_rate:")) {
