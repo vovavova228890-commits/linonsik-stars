@@ -390,6 +390,65 @@ async function getPaymentMethods() {
   if (!methods.length) methods.push({ key: "privat", label: "🍎 ПриватБанк" });
   return methods;
 }
+interface RequiredChannel {
+  id: string;
+  url: string;
+}
+
+function parseRequiredChannels(raw: string): RequiredChannel[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [rawId, rawUrl] = line.split("|").map((part) => part.trim());
+      const url =
+        rawUrl || (rawId.startsWith("@") ? "https://t.me" + rawId.slice(1) : "");
+      return { id: rawId, url };
+    })
+    .filter((ch) => Boolean(ch.id));
+}
+
+const SUB_OK = new Set(["creator", "administrator", "member"]);
+
+async function ensureChannelSubscription(chatId: number): Promise<boolean> {
+  if (isAdmin(chatId)) return true;
+
+  const channels = parseRequiredChannels(await getSetting("requiredChannels"));
+  if (channels.length === 0) return true;
+
+  const missing: RequiredChannel[] = [];
+  for (const ch of channels) {
+    try {
+      const member = await bot.getChatMember(ch.id, chatId);
+      if (!SUB_OK.has(member.status)) missing.push(ch);
+    } catch (e) {
+      logger.warn({ e, channelId: ch.id, chatId }, "Subscription check failed");
+    }
+  }
+
+  if (missing.length === 0) return true;
+
+  const rows: TelegramBot.InlineKeyboardButton[][] = missing
+    .filter((ch) => Boolean(ch.url))
+    .map((ch, idx) => [
+      {
+        text: ch.id.startsWith("@") ? `📢 Підписатися (${ch.id})` : `📢 Канал #${idx + 1}`,
+        url: ch.url,
+      },
+    ]);
+  rows.push([{ text: "✅ Я підписався", callback_data: "check_sub" }]);
+
+  await bot.sendMessage(
+    chatId,
+    "🔒 Щоб користуватися ботом, підпишіться на канали нижче і натисніть <b>«✅ Я підписався»</b>.",
+    {
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: rows },
+    },
+  );
+  return false;
+}
 
 // ─── /start ───────────────────────────────────────────────────────────────────
 bot.onText(/\/start/, async (msg) => {
@@ -401,6 +460,7 @@ bot.onText(/\/start/, async (msg) => {
   clearState(chatId);
   try {
     await ensureUser(msg);
+        if (!(await ensureChannelSubscription(chatId))) return;
     await refreshCustomMenuButtons();
     const name = msg.from?.first_name ?? "Друже";
     await bot.sendMessage(
@@ -452,7 +512,7 @@ async function handleMessage(msg: TelegramBot.Message) {
     await denyBlockedUser(chatId);
     return;
   }
-
+  if (!(await ensureChannelSubscription(chatId))) return;
   // Exit any active flow immediately. Admins return to their admin menu.
   if (text === "❌ Скасувати" || text === "🚪 Вийти") {
     clearState(chatId);
@@ -1137,6 +1197,22 @@ async function handleMessage(msg: TelegramBot.Message) {
     );
     return;
   }
+  if (text === "🔒 Канали підписки") {
+    setState(chatId, "admin_set_required_channels", {});
+    const current = await getSetting("requiredChannels");
+    await bot.sendMessage(
+      chatId,
+      `🔒 <b>Канали обов'язкової підписки</b>\n\n` +
+        `Поточний список:\n<code>${escapeHtml(current || "вимкнено")}</code>\n\n` +
+        `Надішліть 1–3 канали, кожен з нового рядка:\n` +
+        `<code>@channel1</code>\n` +
+        `<code>-1001234567890 | https://t.me</code>\n\n` +
+        `Або надішліть <b>-</b>, щоб вимкнути перевірку.\n` +
+        `<i>Бот має бути адміном у кожному каналі.</i>`,
+      { parse_mode: "HTML", reply_markup: cancelKeyboard() },
+    );
+    return;
+  }
 
   if (text === "💎 Ціни Premium") {
     setState(chatId, "admin_premium_price_1", {});
@@ -1276,6 +1352,21 @@ async function handleAdminStateInput(chatId: number, text: string, state: UserSt
       );
       break;
     }
+        case "admin_set_required_channels": {
+      const cleaned = text.trim() === "-" ? "" : text.trim();
+      const parsed = parseRequiredChannels(cleaned);
+      await setSetting("requiredChannels", cleaned);
+      clearState(chatId);
+      await bot.sendMessage(
+        chatId,
+        parsed.length > 0
+          ? `✅ Збережено каналів підписки: <b>${parsed.length}</b>`
+          : `✅ Обов'язкову підписку вимкнено.`,
+        { parse_mode: "HTML", reply_markup: adminMenuKeyboard(chatId) },
+      );
+      break;
+    }
+  
     // Premium prices — ask one by one
     case "admin_premium_price_1": {
       const val = parseFloat(text);
@@ -1496,6 +1587,16 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     await denyBlockedUser(chatId);
     return;
   }
+  if (data === "check_sub") {
+    if (!(await ensureChannelSubscription(chatId))) return;
+    clearState(chatId);
+    await bot.sendMessage(chatId, "✅ Підписку підтверджено!", {
+      reply_markup: mainMenuKeyboard(),
+    });
+    return;
+  }
+
+  if (!(await ensureChannelSubscription(chatId))) return;
 
   if (data.startsWith("calc_mode:")) {
     const mode = data.split(":")[1] as "stars_to_uah" | "uah_to_stars";
