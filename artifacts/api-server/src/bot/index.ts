@@ -11,7 +11,7 @@ import {
   botPromocodesTable,
   botPromocodeUsagesTable,
 } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
   mainMenuKeyboard,
@@ -1661,7 +1661,24 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
 
        const isMonoAuto = method === "mono" && (await getSetting("monoAutoCheck")) === "1";
     let preCreatedOrderId: number | undefined;
-
+    let finalAmount: number | string = amount;
+    if (isMonoAuto) {
+      const baseGrn = Math.floor(Number(amount));
+      const activeMono = await db
+        .select({ amount: botOrdersTable.amount })
+        .from(botOrdersTable)
+        .where(
+          and(
+            eq(botOrdersTable.paymentMethod, "mono"),
+            eq(botOrdersTable.status, "pending"),
+            gte(botOrdersTable.createdAt, new Date(Date.now() - 40 * 60 * 1000)),
+          ),
+        );
+      const usedKop = new Set(activeMono.map((o) => Math.round(parseFloat(String(o.amount)) * 100)));
+      const free = Array.from({ length: 99 }, (_, i) => i + 1).filter((k) => !usedKop.has(baseGrn * 100 + k));
+      const kop = free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * 99) + 1;
+      finalAmount = (baseGrn + kop / 100).toFixed(2);
+    }
     if (isMonoAuto) {
       const [dbUser] = await db
         .select()
@@ -1677,7 +1694,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
             type: productType === "premium" ? "premium" : "stars",
             stars: productType === "premium" ? null : stars,
             bonusStarsUsed: productType === "premium" ? 0 : bonusStarsUsed,
-            amount: String(amount),
+                        amount: String(finalAmount),
             paymentMethod: "mono",
             adminNote: productType === "premium" ? String(premiumLabel || "Telegram Premium") : null,
             forUsername: forWhom === "friend" ? friendUsername : null,
@@ -1693,7 +1710,7 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
       forWhom,
       friendUsername,
       paymentMethod: method,
-      amount,
+            amount: finalAmount,
       bonusStarsUsed,
       productType,
       premiumLabel,
@@ -1711,7 +1728,8 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
         `${purchaseLabel}\n` +
         `🏦 Банк: <b>${methodLabel}</b>\n` +
         (bonusStarsUsed > 0 ? `🎁 У тому числі бонусами: <b>${bonusStarsUsed} ⭐️</b>\n` : "") +
-        `💰 Сума до сплати: <b>${amount} грн</b>\n\n` +
+                `💰 Сума до сплати: <b>${finalAmount} грн</b>\n` +
+        (preCreatedOrderId ? `⚠️ Перекажіть <b>рівно з копійками</b> — інакше автоперевірка не знайде платіж.\n\n` : `\n`) +
         `💳 Номер картки: <code>${card || "не налаштовано"}</code>\n` +
         `👤 Отримувач: <b>${recipient || "не налаштовано"}</b>\n\n` +
         (preCreatedOrderId
