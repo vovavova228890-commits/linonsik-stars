@@ -98,7 +98,6 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
   });
 
 export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup =>
-  export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup =>
   makeRed({
     keyboard: [
       [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
