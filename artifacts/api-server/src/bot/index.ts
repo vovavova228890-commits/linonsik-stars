@@ -11,7 +11,7 @@ import {
   botPromocodesTable,
   botPromocodeUsagesTable,
 } from "@workspace/db";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import {
   mainMenuKeyboard,
@@ -285,11 +285,27 @@ export async function moderateReview(
     `├🛒 Куплено: ${Number(order.stars ?? 0)} ⭐️\n` +
     `╰📚 Всього куплено: ${totalPurchasedStars} ⭐️`;
 
+    const me = await bot.getMe();
+  const reviewChannelMarkup: TelegramBot.InlineKeyboardMarkup | undefined = me.username
+    ? {
+        inline_keyboard: [
+                    [{ text: "Перейти в бота", url: new URL(me.username, "https://t.me").toString() }],
+        ],
+      }
+    : undefined;
+
   try {
     if (review.photoFileId) {
-      await bot.sendPhoto(channelId, review.photoFileId, { caption: publicText, parse_mode: "HTML" });
+      await bot.sendPhoto(channelId, review.photoFileId, {
+        caption: publicText,
+        parse_mode: "HTML",
+        reply_markup: reviewChannelMarkup,
+      });
     } else {
-      await bot.sendMessage(channelId, publicText, { parse_mode: "HTML" });
+      await bot.sendMessage(channelId, publicText, {
+        parse_mode: "HTML",
+        reply_markup: reviewChannelMarkup,
+      });
     }
   } catch (e) {
     await db.update(botReviewsTable).set({ status: "pending", moderatedAt: null }).where(eq(botReviewsTable.id, reviewId));
@@ -1926,6 +1942,19 @@ async function handleCallbackQuery(query: TelegramBot.CallbackQuery) {
     );
     return;
   }
+  if (data === "review_skip_photo" || data === "skip_photo" || data === "review_photo_skip") {
+    const st = await getState(chatId);
+    if (st.step !== "await_review_photo") {
+      return;
+    }
+    setState(chatId, "await_review_text", { ...st.data, photoFileId: null });
+    await bot.sendMessage(
+      chatId,
+      "📸 <b>Крок 2 із 2 — коментар</b>\n\nНапишіть ваш відгук текстом:",
+      { parse_mode: "HTML", reply_markup: reviewTextKeyboard() },
+    );
+    return;
+  }
 
   // ── Premium plan selected ──────────────────────────────────────────────────
   if (data.startsWith("premium:")) {
@@ -2192,10 +2221,111 @@ const shutdown = async (signal: string) => {
 
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
+const AUTO_REVIEW_DELAY_MS = 1 * 60 * 1000;
+const AUTO_REVIEW_LOOKBACK_MS = 60 * 60 * 1000;
+
+function startAutoReviewPoller() {
+  const run = async () => {
+    try {
+      const channelId = await getSetting("reviewChannelId");
+      if (!channelId) return;
+
+      const now = Date.now();
+      const cutoff = new Date(now - AUTO_REVIEW_DELAY_MS);
+      const minDate = new Date(now - AUTO_REVIEW_LOOKBACK_MS);
+
+      const orders = await db
+        .select()
+        .from(botOrdersTable)
+        .where(
+          and(
+            eq(botOrdersTable.status, "confirmed"),
+            lt(botOrdersTable.createdAt, cutoff),
+            gte(botOrdersTable.createdAt, minDate),
+          ),
+        );
+
+      if (orders.length === 0) return;
+
+      const me = await bot.getMe();
+      const reviewChannelMarkup: TelegramBot.InlineKeyboardMarkup | undefined = me.username
+        ? {
+            inline_keyboard: [
+              [{ text: "Перейти в бота", url: new URL(me.username, "https://t.me").toString() }],
+            ],
+          }
+        : undefined;
+
+      for (const order of orders) {
+        const existing = await db
+          .select({ id: botReviewsTable.id })
+          .from(botReviewsTable)
+          .where(eq(botReviewsTable.orderId, order.id))
+          .limit(1);
+        if (existing.length > 0) continue;
+
+        const [user] = await db
+          .select()
+          .from(botUsersTable)
+          .where(eq(botUsersTable.id, order.userId))
+          .limit(1);
+        if (!user) continue;
+
+        const [autoReview] = await db
+          .insert(botReviewsTable)
+          .values({
+            orderId: order.id,
+            userId: user.id,
+            rating: 5,
+            comment: "Промовчав",
+            photoFileId: null,
+            status: "approved",
+            bonusStars: 0,
+            moderatedAt: new Date(),
+          })
+          .onConflictDoNothing({ target: botReviewsTable.orderId })
+          .returning();
+
+        if (!autoReview) continue;
+
+        const tgId = Number(user.telegramId);
+        const st = await getState(tgId);
+        if (
+          st.step.startsWith("await_review_") &&
+          Number(st.data?.orderId) === order.id
+        ) {
+          clearState(tgId);
+        }
+
+        const totalPurchasedStars = await getPurchasedStarsTotal(user.id);
+        const reviewDate = new Date().toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" });
+        const clientName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+        const publicText =
+          `╭📊 <b>Замовлення #${order.id}</b>\n` +
+          `├🆔 Клієнт: ${escapeHtml(clientName)}\n` +
+          `├📝 Коментар: Промовчав\n` +
+          `├📅 Дата: ${reviewDate}\n` +
+          `├🌟 Оцінка: ⭐️⭐️⭐️⭐️⭐️\n` +
+          `├🛒 Куплено: ${Number(order.stars ?? 0)} ⭐️\n` +
+          `╰📚 Всього куплено: ${totalPurchasedStars} ⭐️`;
+
+        await bot.sendMessage(channelId, publicText, {
+          parse_mode: "HTML",
+          reply_markup: reviewChannelMarkup,
+        });
+      }
+    } catch (e) {
+      logger.warn({ e }, "Auto-review poller error");
+    }
+  };
+
+  setInterval(() => void run(), 60 * 1000);
+}
 
 export async function configureTelegramDelivery(app: Express) {
     void startTonExpressPoller();
     void startMonobankPoller();
+    startAutoReviewPoller();
   if (!USE_WEBHOOK) {
     logger.info(
       { botInstance: BOT_INSTANCE, adminCount: ADMIN_IDS.length },
