@@ -98,17 +98,18 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
   });
 
 export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup =>
+  export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup =>
   makeRed({
     keyboard: [
       [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
-      [{ text: "Змінити курс скупки" }, { text: "Зробити розсилку" }],
+      [{ text: "Змінити курс скупки" }, { text: "📢 Зробити розсилку" }],
       [{ text: "🚫 Заблокувати користувача" }, { text: "✅ Розблокувати користувача" }],
-      [{ text: "💰 Додати баланс" }, { text: "Експорт користувачів" }],
-      [{ text: "🔴 Змінити карту ПриватБанку" }, { text: "⚫ Змінити карту MonoBank" }],
-      [{ text: "🔵 Змінити карту АБанку" }, { text: "Канал відгуків" }],
-      [{ text: "Автоперевірка Mono" }],
-      [{ text: "Канали підписки" }],
-      [{ text: "💎 Ціни Premium" }, { text: "Перезапустити бота" }],
+      [{ text: "💰 Додати баланс" }, { text: "📥  Експорт користувачів" }],
+      [{ text: "💳 Змінити карту ПриватБанку" }, { text: "💳 Змінити карту MonoBank" }],
+      [{ text: "💳 Змінити карту АБанку" }, { text: "💬 Канал відгуків" }],
+      [{ text: "🏦 Автоперевірка Mono" }],
+      [{ text: "📢  Канали підписки" }],
+      [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
       [{ text: "🏠 Головне меню" }],
     ],
     resize_keyboard: true,
