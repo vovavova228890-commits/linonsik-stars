@@ -104,33 +104,24 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
 });
 
 
-export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMarkup => ({
- 
+export const adminMenuKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [
-    [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
-    [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
-    [{ text: "🚫 Заблокувати користувача" }, { text: "✅ Розблокувати користувача" }],
-    [{ text: "💰 Додати баланс" }, { text: "📋 Експорт користувачів" }],
-    [{ text: "🍎 Змінити карту ПриватБанку" }, { text: "🐱 Змінити карту MonoBank" }],
-    [{ text: "🏦 Змінити карту АБанку" }, { text: "📢 Канал відгуків" }],
-        [{ text: "🐱 Автоперевірка Mono" }],
-        [{ text: "🔒 Канали підписки" }],
-    [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
-    [{ text: "🏠 Головне меню" }],
+    [{ text: "📊 Статистика", style: "primary" }, { text: "⭐ Змінити курс зірок" }],
+    [{ text: "Змінити курс скупки" }, { text: "Зробити розсилку" }],
+    [
+      { text: "🚫 Заблокувати користувача", style: "danger" },
+      { text: "✅ Розблокувати користувача", style: "success" },
+    ],
+    [{ text: "💰 Додати баланс", style: "success" }, { text: "Експорт користувачів" }],
+    [{ text: "🔴 Змінити карту ПриватБанку" }, { text: "⚫ Змінити карту MonoBank" }],
+    [{ text: "🔵 Змінити карту АБанку" }, { text: "Канал відгуків" }],
+    [{ text: "Автоперевірка Mono" }],
+    [{ text: "Канали підписки" }],
+    [{ text: "💎 Ціни Premium" }, { text: "Перезапустити бота", style: "danger" }],
+    [{ text: "🏠 Головне меню", style: "primary" }],
   ],
   resize_keyboard: true,
-  is_persistent: true,
-  input_field_placeholder: "адміністратор 🛡",
-    };
-  })(),
-});
-
-export const adminMiniAppKeyboard = (adminId: number): TelegramBot.InlineKeyboardMarkup | null => {
-  const url = adminMiniAppUrl(adminId);
-  return url
-    ? { inline_keyboard: [[{ text: "⭐ Відкрити «Зірки»", web_app: { url } }]] }
-    : null;
-};
+} as TelegramBot.ReplyKeyboardMarkup);
 
 export const cancelKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [[{ text: "❌ Скасувати" }]],
