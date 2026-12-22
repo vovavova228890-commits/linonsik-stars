@@ -105,15 +105,7 @@ export const orderActionsKeyboard = (orderId: number): TelegramBot.InlineKeyboar
 
 
 export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMarkup => ({
-  ...(() => {
-    const miniAppUrl = adminId ? adminMiniAppUrl(adminId) : null;
-    const miniAppRow = miniAppUrl
-      ? [[{
-          text: "⭐ Відкрити «мини апп»",
-          web_app: { url: miniAppUrl },
-        }]]
-      : [];
-    return {
+ 
   keyboard: [
     [{ text: "📊 Статистика" }, { text: "⭐ Змінити курс зірок" }],
     [{ text: "🦊 Змінити курс скупки" }, { text: "📨 Зробити розсилку" }],
@@ -125,7 +117,6 @@ export const adminMenuKeyboard = (adminId?: number): TelegramBot.ReplyKeyboardMa
         [{ text: "🔒 Канали підписки" }],
     [{ text: "💎 Ціни Premium" }, { text: "🔄 Перезапустити бота" }],
     [{ text: "🏠 Головне меню" }],
-    ...miniAppRow,
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -227,7 +218,7 @@ export const reviewModerationKeyboard = (reviewId: number): TelegramBot.InlineKe
 
 export const reviewPhotoKeyboard = (): TelegramBot.ReplyKeyboardMarkup => ({
   keyboard: [
-    [{ text: "⏭ Пропустити photo" }],
+    [{ text: "⏭ Пропустити фото" }],
     [{ text: "❌ Скасувати" }],
   ],
   resize_keyboard: true,
